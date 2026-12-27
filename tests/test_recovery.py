@@ -1,4 +1,5 @@
 import hashlib
+import os
 import io
 from pathlib import Path
 import struct
@@ -23,7 +24,7 @@ class RecoveryTests(unittest.TestCase):
     def setUpClass(cls):
         common=[str(ROOT/'ps5/common/restore.c'),str(ROOT/'ps5/common/log.c'),str(ROOT/'ps5/common/snapshot.c')]
         for name,extra,libs in [('download',['cloud.c'],['-lcurl','-lcrypto']),
-                                ('restore',['zip.c'],['-lcrypto'])]:
+                                ('restore',['zip.c','gamestatus.c','savemeta.c'],['-lcrypto'])]:
             subprocess.run(['cc','-O2','-std=c11','-Wall','-Wextra','-Werror',
                             '-DPSCLOUD_HOST_TEST',str(ROOT/f'ps5/{name}.c'),*common,
                             *[str(ROOT/'ps5/common'/x) for x in extra],'-o',
@@ -32,11 +33,12 @@ class RecoveryTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.root=Path(self.tmp.name)
         self.downloads=self.root/'downloads';self.downloads.mkdir()
-        self.target=self.root/'mounted';self.target.mkdir()
+        import test_portable
+        self.target=self.root/'mounted'
+        test_portable.PortableTests.sfo(self,self.target,'PlayerSaveSlot0Save',b'\x55'*8)
         self.rollback=self.root/'rollback';self.rollback.mkdir()
         (self.target/SAVE).write_bytes(b'original progress')
-        (self.target/'sce_sys').mkdir()
-        (self.target/'sce_sys/param.sfo').write_bytes(b'console metadata')
+        self.target_sfo=(self.target/'sce_sys/param.sfo').read_bytes()
         self.config=self.root/'restore.conf';self.log=self.root/'log'
         self.install_archive(archive())
 
@@ -45,24 +47,37 @@ class RecoveryTests(unittest.TestCase):
     def install_archive(self,data):
         (self.downloads/NAME).write_bytes(data)
         self.selection=f'BACKUP={NAME}\nSHA256={hashlib.sha256(data).hexdigest()}\nTITLE=PPSA02433\n'
-        self.config.write_text(self.selection+f'TARGET={self.target}\nCONFIRM_GAME_CLOSED=yes\nCONFIRM_RESTORE=yes\n')
+        self.config.write_text(self.selection+f'TARGET={self.target}\nTARGET_SFO_SHA256={hashlib.sha256(self.target_sfo).hexdigest()}\nCONFIRM_GAME_CLOSED=yes\nCONFIRM_RESTORE=yes\n')
 
-    def run_restore(self):
+    def run_restore(self,**extra):
         return subprocess.run([str(ROOT/'restore-host'),str(self.config),str(self.downloads),
-                               str(self.rollback),str(self.log)],capture_output=True,text=True,timeout=10)
+                               str(self.rollback),str(self.log)],env=dict(os.environ,**extra),capture_output=True,text=True,timeout=10)
 
     def assert_unchanged(self):
         self.assertEqual((self.target/SAVE).read_bytes(),b'original progress')
-        self.assertEqual((self.target/'sce_sys/param.sfo').read_bytes(),b'console metadata')
+        self.assertEqual((self.target/'sce_sys/param.sfo').read_bytes(),self.target_sfo)
 
     def test_restore_retains_destination_backup_and_metadata(self):
         r=self.run_restore();self.assertEqual(r.returncode,0,r.stdout+r.stderr)
         self.assertEqual((self.target/SAVE).read_bytes(),b'cloud progress')
-        self.assertEqual((self.target/'sce_sys/param.sfo').read_bytes(),b'console metadata')
+        self.assertEqual((self.target/'sce_sys/param.sfo').read_bytes(),self.target_sfo)
         backups=list(self.rollback.glob('*.zip'));self.assertEqual(len(backups),1)
         with zipfile.ZipFile(backups[0]) as z:
             self.assertEqual(z.read(SAVE),b'original progress');self.assertNotIn('sce_sys/param.sfo',z.namelist())
         self.assertFalse(list(self.target.glob('*.part')))
+
+    def test_standalone_requires_closure_and_independent_destination_identity(self):
+        status=self.root/'status'
+        for current in ('PPSA02433','PPSA99999','unavailable'):
+            status.write_text(current)
+            self.assertEqual(self.run_restore(PSCLOUD_TEST_RUNNING_TITLES=str(status)).returncode,1)
+            self.assert_unchanged()
+        cfg=self.config.read_text()
+        self.config.write_text(cfg.replace(hashlib.sha256(self.target_sfo).hexdigest(),'0'*64))
+        self.assertEqual(self.run_restore().returncode,1)
+        self.config.write_text(''.join(x for x in cfg.splitlines(True) if not x.startswith('TARGET_SFO_SHA256=')))
+        self.assertEqual(self.run_restore().returncode,2)
+        self.assert_unchanged();self.assertFalse(list(self.rollback.iterdir()))
 
     def test_confirmation_required(self):
         self.config.write_text(self.config.read_text().replace('CONFIRM_RESTORE=yes','CONFIRM_RESTORE=no'))

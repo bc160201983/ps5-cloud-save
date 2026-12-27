@@ -3,6 +3,9 @@ SHA256=5fca568d4b179edf73d84c80b3f78c074e82136f0dffa86ebd448cf806695478
 TITLE=PPSA02433
 # Set this to the actual decrypted mounted destination from Save Mounter.
 TARGET=/mnt/pfs/REPLACE_WITH_ACTUAL_DISPOSABLE_MOUNT
+# Required from 0.34.30. Use the SHA-256 of the verified destination's
+# sce_sys/param.sfo. Leave the placeholder intact if identity is unknown.
+TARGET_SFO_SHA256=REPLACE_WITH_VERIFIED_DESTINATION_SFO_SHA256
 # Only change to yes after closing the game and confirming the disposable mount.
 CONFIRM_GAME_CLOSED=no
 CONFIRM_RESTORE=no

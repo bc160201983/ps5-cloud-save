@@ -30,10 +30,10 @@ int pscloud_restore_config(const char *path,struct restore_settings *s,int resto
     if(fd<0)return -1;
     if(fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_size>4096) {close(fd); return -1;}
     FILE *f=fdopen(fd,"r"); if(!f) {close(fd);return -1;}
-    const char *keys[]={"BACKUP","SHA256","TITLE","TARGET","CONFIRM_GAME_CLOSED","CONFIRM_RESTORE","USER_ID","SAVE_NAME"};
+    const char *keys[]={"BACKUP","SHA256","TITLE","TARGET","CONFIRM_GAME_CLOSED","CONFIRM_RESTORE","USER_ID","SAVE_NAME","TARGET_SFO_SHA256"};
     char closed[8]={0},confirm[8]={0};
-    char *values[]={s->backup,s->sha256,s->title,s->target,closed,confirm,s->user,s->slot};
-    size_t sizes[]={sizeof s->backup,sizeof s->sha256,sizeof s->title,sizeof s->target,sizeof closed,sizeof confirm,sizeof s->user,sizeof s->slot};
+    char *values[]={s->backup,s->sha256,s->title,s->target,closed,confirm,s->user,s->slot,s->target_sfo};
+    size_t sizes[]={sizeof s->backup,sizeof s->sha256,sizeof s->title,sizeof s->target,sizeof closed,sizeof confirm,sizeof s->user,sizeof s->slot,sizeof s->target_sfo};
     char line[1200]; unsigned seen=0; int bad=0;
     while(fgets(line,sizeof line,f)) {
         size_t n=strlen(line);
@@ -41,12 +41,13 @@ int pscloud_restore_config(const char *path,struct restore_settings *s,int resto
         while(n && (line[n-1]=='\r' || line[n-1]=='\n'))line[--n]=0;
         if(!n || line[0]=='#')continue;
         char *eq=strchr(line,'='); if(!eq) {bad=1;break;} *eq++=0;
-        unsigned i; for(i=0;i<8;i++)if(!strcmp(line,keys[i]))break;
-        if(i==8 || (!restoring && i>=3 && i<6) || (seen&(1U<<i)) || !*eq || strlen(eq)>=sizes[i]) {bad=1;break;}
+        unsigned i; for(i=0;i<9;i++)if(!strcmp(line,keys[i]))break;
+        if(i==9 || (!restoring && ((i>=3 && i<6)||i==8)) || (seen&(1U<<i)) || !*eq || strlen(eq)>=sizes[i]) {bad=1;break;}
         strcpy(values[i],eq);seen|=1U<<i;
     }
     if(ferror(f))bad=1;
     fclose(f);
+    if(restoring&&(!(seen&256U)||strlen(s->target_sfo)!=64||strspn(s->target_sfo,"0123456789abcdef")!=64))return -1;
     unsigned mandatory=restoring?63U:7U;
     if(bad || (seen&63U)!=mandatory || ((seen&192U)!=0 && (seen&192U)!=192U) || strcmp(s->title,"PPSA02433") || strlen(s->sha256)!=64)return -1;
     if(seen&192U) {

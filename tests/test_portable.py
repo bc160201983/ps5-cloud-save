@@ -38,7 +38,7 @@ class PortableTests(unittest.TestCase):
         cls.lib=ctypes.CDLL(str(ROOT/'portable-host.so'))
         cls.lib.pscloud_portable_parse.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(Portable)]
         subprocess.run(['cc','-O2','-std=c11','-Wall','-Wextra','-Werror','-DPSCLOUD_HOST_TEST','-DPSCLOUD_BACKUP_EMBEDDED',
-                        str(ROOT/'ps5/share.c'),str(ROOT/'ps5/backup.c'),
+                        str(ROOT/'ps5/share.c'),str(ROOT/'ps5/backup.c'),str(ROOT/'ps5/common/gamestatus.c'),
                         *[str(ROOT/'ps5/common'/f) for f in ('portable.c','mount.c','restore.c','zip.c','log.c','snapshot.c','savemeta.c')],
                         '-o',str(ROOT/'share-host'),'-lcrypto'],check=True)
 

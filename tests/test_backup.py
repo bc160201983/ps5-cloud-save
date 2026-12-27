@@ -11,7 +11,7 @@ class BackupTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         subprocess.run(['cc','-O2','-std=c11','-Wall','-Wextra','-Werror',
-                        '-DPSCLOUD_HOST_TEST',str(ROOT/'ps5/backup.c'),
+                        '-DPSCLOUD_HOST_TEST',str(ROOT/'ps5/backup.c'),str(ROOT/'ps5/common/gamestatus.c'),
                         *[str(ROOT/'ps5/common'/n) for n in ['mount.c','restore.c','zip.c','log.c','snapshot.c']],
                         '-o',str(ROOT/'backup-host'),'-lcrypto'],check=True)
 

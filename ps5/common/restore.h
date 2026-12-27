@@ -3,7 +3,7 @@
 #include <stddef.h>
 #define PSCLOUD_RESTORE_MAX (512U*1024U*1024U)
 struct restore_settings {
-    char backup[128], sha256[65], title[10], target[1024],user[17],slot[64];
+    char backup[128], sha256[65], title[10], target[1024],user[17],slot[64],target_sfo[65];
 };
 int pscloud_restore_config(const char *path, struct restore_settings *s, int restoring);
 int pscloud_open_directory(const char *path);

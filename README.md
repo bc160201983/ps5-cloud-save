@@ -215,6 +215,11 @@ saves are not supported yet.
 **Can I use Dropbox, Google Drive or an SMB share?**
 Not yet. Any WebDAV service works today, and most NAS boxes offer WebDAV.
 
+**Does an older standalone recovery configuration still work?**
+The separate 11.40 recovery tool now requires the verified destination’s
+`TARGET_SFO_SHA256`. See the [standalone guide](ps5/RESTORE_TEST.md). There
+is no change to dashboard configuration.
+
 **Where is a game that backed up successfully?**
 Choose **All profiles** in the top right, clear search, then check **Saves only**.
 Search by the save’s title ID if it lacks a recognizable name. **Backups** also

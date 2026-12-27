@@ -20,9 +20,12 @@ The current overview is in [README.md](README.md).
 - Block replacement if game closure, mount state or destination identity
   cannot be verified. Repeat the guard before committing staged changes.
   Create and verify one SQLite recovery snapshot before adding save slots.
+  The standalone 11.40 recovery tool now requires `TARGET_SFO_SHA256` from
+  an independently verified destination. Old standalone configs stop safely.
+  Dashboard users do not need this field.
 - List written, skipped and failed slots. A zero-write restore fails. Partial
   restores leave sync incomplete. Creating missing slots no longer opts into
-  skipping them. The export test now checks metadata from two real fixtures.
+  skipping them. The export test now checks two synthetic metadata fixtures.
 - Compare all supported slots, up to 128 per game. Incomplete inventories block
   sync. Network sync requires a fresh, checked snapshot from the selected peer
   and profile. A dated archive requires a separate manual choice. Recheck the

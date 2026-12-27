@@ -23,18 +23,25 @@ This is a same-console test, not cross-console compatibility or automatic sync.
 
 1. Keep an independent original-save backup. Close the game and mount a disposable
    same-console PPSA02433 destination save through a working Save Mounter session.
-   Confirm title, user and slot in the mounter; the payload cannot verify those
-   identities or detect game closure. Keep the mounter connected throughout.
+   Confirm the title, account and slot independently. Keep the mounter connected.
+   If you cannot identify the destination, stop. Do not guess its identity.
 2. Confirm the mount contains the expected `ue4savegame.dpx.sav` and `sce_sys`.
    Copy `pscloud-restore.conf.example` to `pscloud-restore.conf`. Set TARGET to
-   that actual `/mnt/pfs/...` mount, and both confirmations to `yes`. Upload to
-   `/data/pscloud/restore.conf`. Do not use the encrypted `/user/home` save image.
+   the actual mount. As of 0.34.30, set `TARGET_SFO_SHA256` to the 64 lowercase
+   hexadecimal digits of the SHA-256 of the independently verified destination’s
+   `sce_sys/param.sfo`. The archive checksum is a different value. Keep these
+   details private. Only then set both confirmations to `yes`. The configuration
+   belongs at `/data/pscloud/restore.conf`. An old configuration without that
+   checksum stops before staging.
 3. Send `pscloud-restore.elf` only after this destination is identified. It
    revalidates the downloaded archive, exports the destination into a unique
    `/data/pscloud/rollback/pre-restore-*.zip`, and flushes it before replacement.
    If backup creation fails, it does not replace the destination. The rollback
    ZIP excludes `sce_sys`; destination-specific metadata is preserved in place.
-4. The replacement is staged, flushed and renamed over `ue4savegame.dpx.sav`.
+4. The tool checks the current game state, mounted directory identity, title,
+   save metadata digest and account field before staging and before replacement.
+   An open game, unknown game state or mismatched identity stops replacement.
+   The replacement is staged, flushed and renamed over `ue4savegame.dpx.sav`.
    It leaves other files and `sce_sys` intact. Atomic rename/directory fsync
    support on the mounted filesystem and game compatibility need console testing.
    If a durability failure is reported after rename, do not retry blindly; keep

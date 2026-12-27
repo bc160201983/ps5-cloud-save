@@ -1,5 +1,9 @@
+#ifndef __FreeBSD__
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include "common/restore.h"
+#include "common/managed.h"
+#include "common/savemeta.h"
 #include "common/zip.h"
 #include "common/log.h"
 #include <sys/stat.h>
@@ -12,6 +16,19 @@
 #ifndef PSCLOUD_HOST_TEST
 #include <ps5/kernel.h>
 #endif
+/* The standalone 11.40 recovery tool expects an existing user-selected
+ * mount. Bind it to the independently identified target's exact SFO. */
+static int same_target(int target,const struct restore_settings *s) {
+    struct stat held,now;struct pscloud_save_meta m;char hash[65];
+    int check=pscloud_open_directory(s->target);
+    if(check<0)return 0;
+    int same=!fstat(target,&held)&&!fstat(check,&now)&&held.st_dev==now.st_dev&&held.st_ino==now.st_ino;
+    close(check);
+    if(!same||pscloud_save_meta_read(target,&m,hash)||strcmp(hash,s->target_sfo))return 0;
+    if(!m.slot[0]||!pscloud_save_meta_matches(&m,s->title,*s->slot?s->slot:m.slot))return 0;
+    unsigned char zero[8]={0};
+    return memcmp(m.account,zero,sizeof zero)!=0&&pscloud_game_status(NULL,NULL)==0;
+}
 static int identity(char hex[33]) {
     unsigned char bytes[16];int fd=open("/dev/urandom",O_RDONLY);
     if(fd<0)return -1;
@@ -54,10 +71,10 @@ int main(int argc,char **argv) {
     if(failed) {free(archive);pscloud_notify("Restore stopped: archive validation failed");pscloud_log_close();return 1;}
     int target=pscloud_open_directory(s.target);struct stat original,current;
     const char *save="ue4savegame.dpx.sav";
-    if(target<0 || fstatat(target,save,&original,AT_SYMLINK_NOFOLLOW) ||
+    if(target<0 || !same_target(target,&s) || fstatat(target,save,&original,AT_SYMLINK_NOFOLLOW) ||
        !S_ISREG(original.st_mode) || original.st_nlink!=1) {
         if(target>=0)close(target);
-        free(archive);pscloud_notify("Restore stopped: existing destination save unavailable");pscloud_log_close();return 1;
+        free(archive);pscloud_notify("Restore stopped: verify game closure, target metadata and existing save");pscloud_log_close();return 1;
     }
 #ifndef PSCLOUD_HOST_TEST
     int parent=pscloud_open_directory("/data/pscloud");
@@ -90,7 +107,7 @@ int main(int argc,char **argv) {
         if(n<=0) {failed=1;break;}written+=(size_t)n;
     }
     if(fd>=0) {if(fsync(fd))failed=1;if(close(fd))failed=1;}
-    if(!failed && (fstatat(target,save,&current,AT_SYMLINK_NOFOLLOW) || current.st_ino!=original.st_ino ||
+    if(!failed && (!same_target(target,&s) || fstatat(target,save,&current,AT_SYMLINK_NOFOLLOW) || current.st_ino!=original.st_ino ||
        current.st_dev!=original.st_dev || current.st_size!=original.st_size ||
        current.st_mtim.tv_sec!=original.st_mtim.tv_sec || current.st_mtim.tv_nsec!=original.st_mtim.tv_nsec))failed=1;
     int replaced=0;

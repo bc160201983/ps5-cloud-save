@@ -57,7 +57,8 @@ input::placeholder {color:var(--muted);opacity:1}
 @media(min-width:761px) and (max-width:930px),(max-width:425px) {#profileName {display:none}}
 #profilebar:after {content:"▾";color:var(--muted);font-size:11px}
 @media(min-width:931px),(min-width:426px) and (max-width:760px) {#profilebar:after {display:none}}
-#detailArt.cover {font-size:25px}
+#detailArt.cover {width:110px;height:110px;font-size:25px;border-radius:16px}
+@media(max-width:600px){#detailArt.cover {width:78px;height:78px;font-size:18px}}
 .list-title>.search-tools .search-field {flex:1}
 #profilebar:focus-within {outline:2px solid var(--accent);outline-offset:4px}
 #profileSelect {position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer;padding:0}
@@ -155,7 +156,14 @@ button.quick {height:36px;display:inline-flex;justify-content:center;align-items
 .main .eyebrow,.main .back {color:var(--accent)}
 .main input[type=checkbox]:checked+.switch {background:var(--accent)}
 .main .settingspage {max-width:none}
-#activity .log {background:var(--panel)}
+#activity .log {background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+#activity .toolbar>* {min-width:0;max-width:100%}
+#activity .version,#activity .version>div,#activityRows strong,#activityRows small {max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}
+#activityRows .version {padding:12px 16px}
+#activityRows {gap:7px}
+#activity .toolbar {background:var(--panel);box-shadow:none;border-color:var(--line)}
+#activity .version {font-variant-numeric:tabular-nums}
+
 @media(max-width:980px) {
  #lastLocal {display:none}
  .main,.mast-inner {padding-inline:20px}
@@ -193,6 +201,8 @@ button.quick {height:36px;display:inline-flex;justify-content:center;align-items
  .main .tabs {flex-wrap:wrap;width:100%;overflow:auto}
  .main .gamehero {gap:12px}
  .main .closedcard {min-width:0}
+ .main .toolbar>* {max-width:100%;min-width:0}
+ .main .gamehero>div {min-width:0;overflow-wrap:anywhere}
  #receivePanel input {max-width:100%}
 }
 @media(max-width:600px) {
