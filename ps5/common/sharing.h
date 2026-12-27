@@ -2,6 +2,13 @@
 #define PSCLOUD_SHARING_H
 #include <stddef.h>
 #define PSCLOUD_SHARE_LIMIT (512U*1024U*1024U)
+#define PSCLOUD_SHARE_SLOTS 128
+struct pscloud_share_result {
+    unsigned written,skipped,failed;
+    char committed[PSCLOUD_SHARE_SLOTS][64];
+    char omitted[PSCLOUD_SHARE_SLOTS][64];
+    char errors[PSCLOUD_SHARE_SLOTS][64];
+};
 /* Optional behavior; NULL means the strict defaults (all slots, exact version,
  * every package slot must exist on the receiver). */
 struct pscloud_share_options {
@@ -13,6 +20,7 @@ struct pscloud_share_options {
     const char *into;   /* check/restore: "SOURCE=TARGET,..." puts a package slot into an existing slot with another name */
     int live;           /* export only: the game may be running; a copy of each save file is read */
     const char *system_root; /* "" on the PS5; tests point it at a folder (save list database) */
+    struct pscloud_share_result *result; /* optional per-slot outcome for a live restore */
 };
 /* Generic decrypted, multi-slot format; distinct from same-console backups.
  * mode: 0 export, 1 staged check, 2 explicitly confirmed live restore.

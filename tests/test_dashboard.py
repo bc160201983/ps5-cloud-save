@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import http.client
 import io
@@ -35,7 +36,7 @@ class DashboardTests(unittest.TestCase):
         subprocess.run(['cc','-O2','-std=c11','-Wall','-Wextra','-Werror',
                         '-DPSCLOUD_HOST_TEST','-DPSCLOUD_BACKUP_EMBEDDED','-DPSCLOUD_DOWNLOAD_EMBEDDED','-DPSCLOUD_EMBEDDED',
                         *[str(ROOT/p) for p in ['ps5/dashboard.c','ps5/backup.c','ps5/download.c','src/worker.c']],
-                        *[str(ROOT/'ps5/common'/n) for n in ['managed.c','mount.c','restore.c','zip.c','log.c','cloud.c','snapshot.c','appmeta.c','bundle.c','savemeta.c','google.c','sharing.c','slotcreate.c','livemem.c','update.c']],
+                        *[str(ROOT/'ps5/common'/n) for n in ['library.c','managed.c','mount.c','restore.c','zip.c','log.c','cloud.c','snapshot.c','appmeta.c','bundle.c','savemeta.c','google.c','sharing.c','slotcreate.c','livemem.c','update.c']],
                         '-o',str(ROOT/'dashboard-host'),'-lcurl','-lcrypto','-lsqlite3','-pthread'],check=True)
 
     def setUp(self):
@@ -590,7 +591,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.binary('/api/slot-icon?'+urllib.parse.urlencode({'user':'1eb70483','title':'PPSA02433','slot':'../x'}))[0],400)
 
     def test_per_game_settings_are_saved_and_default_to_on(self):
-        self.assertEqual(self.request('/api/game-settings?title=PPSA02433')[1],{'title':'PPSA02433','close_backup':True,'backup_all':True,'auto_sync':False,'auto_apply':False})
+        self.assertEqual(self.request('/api/game-settings?title=PPSA02433')[1],{'title':'PPSA02433','close_backup':True,'backup_all':True,'auto_sync':False,'auto_apply':False,'on_close':'global_off'})
         status,_=self.request('/api/game-settings',{'title':'PPSA02433','close_backup':'0','backup_all':'1'});self.assertEqual(status,200)
         self.assertEqual(self.request('/api/game-settings?title=PPSA02433')[1]['close_backup'],False)
         self.assertIn('PPSA02433 CLOSE=0 ALL=1',(self.root/'games.conf').read_text())
@@ -640,7 +641,7 @@ class DashboardTests(unittest.TestCase):
         fixture=self.fixture.root/'compact';test_portable.PortableTests.sfo(self,fixture/SLOT,SLOT,b'D'*8)
         metadata=self.root/'appmeta/PPSA02433';metadata.mkdir(parents=True);(metadata/'param.json').write_text(json.dumps({'contentVersion':'01.000.002'}))
         running=self.fixture.root/'running.txt';running.write_text('PPSA02433')
-        self.start_server(PSCLOUD_TEST_GENERIC_PAYLOADS=str(fixture),PSCLOUD_TEST_WATCH_SECONDS='1',PSCLOUD_TEST_RUNNING_TITLES=str(running))
+        self.start_server(PSCLOUD_TEST_GENERIC_PAYLOADS=str(fixture),PSCLOUD_TEST_WATCH_SECONDS='1',PSCLOUD_TEST_RUNNING_TITLES=str(running),PSCLOUD_TEST_FIRMWARE='13600000')
         def queue():
             for _ in range(60):
                 data=self.request('/api/queue')[1]
@@ -656,7 +657,11 @@ class DashboardTests(unittest.TestCase):
             t=time.time()+offset;os.utime(self.image,(t,t));time.sleep(5)
         self.assertEqual(queue(),[])
         self.assertIn('still running; backup waits',(self.root/'pscloud.log').read_text())
-        running.write_text('')
+        # Issue #5. A terminated process may linger while the same game reopens.
+        running.write_text('exited:PPSA02433 PPSA02433')
+        self.assertTrue(self.request('/api/running')[1]['running'])
+        time.sleep(2);self.assertEqual(queue(),[])
+        running.write_text('exited:PPSA02433')
         deadline=time.monotonic()+15
         while time.monotonic()<deadline and len(queue())!=1:time.sleep(0.5)
         self.assertEqual(len(queue()),1)
@@ -1070,13 +1075,175 @@ const found=SaveImport.slots(files);const pkg=SaveImport.pack(found,'7.00');fs.w
         self.assertEqual((fixture/'slotA/sce_sys/keystone').read_bytes(),b'S'*96)
         self.assertEqual((fixture/'slotA/folder/progress.bin').read_bytes(),b'shared')
 
+    def checked_slots(self,slots,**options):
+        import test_sharing
+        package=test_sharing.portable(slots=slots,title='PPSA02433')
+        name='portable-PPSA02433-'+'b'*32+'.zip';(self.root/'share').mkdir(exist_ok=True)
+        (self.root/'share'/name).write_bytes(package)
+        form=self.selected(slot='WholeGame',closed='yes',file=name,sha256=hashlib.sha256(package).hexdigest(),**options)
+        status,result=self.request('/api/share-check',form);self.assertEqual(status,200,result)
+        return dict(form,confirm='yes')
+
+    def test_restore_refuses_unknown_or_reopened_game_even_after_check(self):
+        running=self.fixture.root/'running';running.write_text('')
+        self.batch_fixture(PSCLOUD_TEST_RUNNING_TITLES=str(running))
+        form=self.checked_slots(('newslot',),create_missing='yes',skip_missing='yes')
+        for state in ('unavailable','PPSA02433','PPSA03355',None):
+            if state is None:running.unlink()
+            else:running.write_text(state)
+            for endpoint in ('share-restore','restore','restore-local'):
+                with self.subTest(state=state,endpoint=endpoint):
+                    status,result=self.request('/api/'+endpoint,form)
+                    self.assertEqual(status,409,result);self.assertIn('game',result['message'].lower())
+        self.assertFalse((self.image.parent/'sdimg_newslot').exists())
+        self.assertEqual(self.image.read_bytes(),self.original)
+        self.assertFalse((self.root/'sync/1eb70483-PPSA02433').exists())
+
+    def test_reopen_during_staging_blocks_commit(self):
+        self.batch_fixture(PSCLOUD_TEST_REOPEN_BEFORE_COMMIT='yes')
+        before=self.image.stat()
+        form=self.checked_slots((SLOT,))
+        status,result=self.request('/api/share-restore',form)
+        self.assertEqual(status,400,result);self.assertIn('reopened',result['message'])
+        self.assertEqual(self.image.stat().st_ino,before.st_ino)
+        self.assertEqual(self.image.read_bytes(),self.original)
+        self.assertFalse((self.root/'.restore-active').exists())
+        self.assertFalse(list(self.image.parent.glob('*.new')))
+
+    def test_all_missing_does_not_report_restore_or_advance_sync(self):
+        self.batch_fixture()
+        form=self.checked_slots(('newslot',),create_missing='yes',skip_missing='yes')
+        status,result=self.request('/api/share-restore',form)
+        self.assertEqual(status,400,result)
+        self.assertIn('No slots were restored',result['message'])
+        self.assertFalse((self.image.parent/'sdimg_newslot').exists())
+        self.assertFalse(list((self.root/'rollback').glob('restore-*')))
+        self.assertEqual(self.image.read_bytes(),self.original)
+
+    def test_partial_restore_lists_written_omitted_and_failed(self):
+        self.batch_fixture()
+        for create in ('yes','no'):
+            with self.subTest(create=create):
+                form=self.checked_slots((SLOT,'absent'),create_missing=create,skip_missing='yes')
+                status,result=self.request('/api/share-restore',form)
+                self.assertEqual(status,200,result);self.assertTrue(result['partial'])
+                self.assertEqual(result['written'],[SLOT])
+                self.assertEqual(result['failed'],['absent'] if create=='yes' else [])
+                self.assertEqual(result['skipped'],['absent'] if create=='no' else [])
+                self.assertFalse((self.root/'sync/1eb70483-PPSA02433').exists())
+
+    def test_save_database_snapshot_is_mandatory_and_covers_entire_restore(self):
+        import sqlite3
+        self.batch_fixture(PSCLOUD_TEST_DB_SNAPSHOT_FAIL='1')
+        fixture=self.fixture.root/'compact'
+        (fixture/SLOT/'sce_sys/keystone').write_bytes(b'K'*96)
+        self.save_db(self.root,'1eb70483',[(SLOT,'2026-10-01T10:00:00.00Z')])
+        db=self.root/'system/system_data/savedata_prospero/1eb70483/db/user/savedata.db'
+        before=db.read_bytes()
+        prior=self.root/'rollback/savedata-1eb70483.db.before-create'
+        prior.parent.mkdir(exist_ok=True);prior.write_bytes(b'previous snapshot')
+        form=self.checked_slots(('save2','save3'),create_missing='yes',skip_missing='yes')
+        status,result=self.request('/api/share-restore',form)
+        self.assertEqual(status,400,result);self.assertIn('database backup',result['message'])
+        self.assertEqual(db.read_bytes(),before);self.assertEqual(prior.read_bytes(),b'previous snapshot')
+        self.assertFalse(list(self.image.parent.glob('sdimg_save*')))
+        self.process.terminate();self.process.communicate(timeout=5)
+        self.start_server(PSCLOUD_TEST_GENERIC_PAYLOADS=str(fixture))
+        status,result=self.request('/api/share-restore',form);self.assertEqual(status,200,result)
+        self.assertCountEqual(result['written'],['save2','save3']);self.assertFalse(result['partial'])
+        backups=list(prior.parent.glob('savedata-1eb70483-*.db.before-create'))
+        self.assertEqual(len(backups),1);self.assertEqual(prior.read_bytes(),b'previous snapshot')
+        with closing(sqlite3.connect(str(backups[0]))) as copy:
+            self.assertEqual(copy.execute('pragma quick_check').fetchone(),('ok',))
+            self.assertEqual(copy.execute('select dir_name from savedata').fetchall(),[(SLOT,)])
+
+    def test_second_slot_failure_undoes_first_creation(self):
+        import sqlite3
+        self.batch_fixture()
+        (self.fixture.root/'compact'/SLOT/'sce_sys/keystone').write_bytes(b'K'*96)
+        self.save_db(self.root,'1eb70483',[(SLOT,'2026-10-01T10:00:00.00Z')])
+        db=self.root/'system/system_data/savedata_prospero/1eb70483/db/user/savedata.db'
+        with closing(sqlite3.connect(str(db))) as conn, conn:
+            conn.execute("CREATE TRIGGER fail_second BEFORE INSERT ON savedata WHEN NEW.dir_name='save3' BEGIN SELECT RAISE(ABORT,'synthetic failure'); END")
+        form=self.checked_slots(('save2','save3'),create_missing='yes',skip_missing='yes')
+        status,result=self.request('/api/share-restore',form);self.assertEqual(status,400,result)
+        self.assertFalse(list(self.image.parent.glob('sdimg_save*')))
+        with closing(sqlite3.connect(str(db))) as conn, conn:
+            self.assertEqual(conn.execute('select dir_name from savedata').fetchall(),[(SLOT,)])
+        self.assertEqual(len(list((self.root/'rollback').glob('savedata-1eb70483-*.db.before-create'))),1)
+
     def test_export_carries_each_slots_metadata(self):
-        import zipfile,io
+        import test_portable
+        self.batch_fixture()
+        other='otherSave'
+        (self.image.parent/('sdimg_'+other)).write_bytes(self.original)
+        test_portable.PortableTests.sfo(self,self.fixture.root/'compact'/other,other,b'D'*8)
         status,data=self.request('/api/share-export',self.selected(slot='WholeGame',closed='yes'))
-        if status!=200:self.skipTest(data.get('message'))
+        self.assertEqual(status,200,data)
         package=(self.root/'share'/data['file']).read_bytes();z=zipfile.ZipFile(io.BytesIO(package))
         manifest=z.read('manifest.txt').decode();self.assertTrue(manifest.startswith('FORMAT=PSCLOUD_PORTABLE_GAME_V2\n'),manifest)
-        self.assertIn('sys-0.zip',z.namelist());self.assertIn('param.sfo',zipfile.ZipFile(io.BytesIO(z.read('sys-0.zip'))).namelist())
+        slots=[line.split(':')[1] for line in manifest.splitlines() if line.startswith('SLOT=')]
+        self.assertCountEqual(slots,[SLOT,other])
+        for i,slot in enumerate(slots):
+            with zipfile.ZipFile(io.BytesIO(z.read(f'sys-{i}.zip'))) as sys_zip:
+                self.assertEqual(sys_zip.read('param.sfo'),(self.fixture.root/'compact'/slot/'sce_sys/param.sfo').read_bytes())
+
+    def test_peer_compares_all_slots_and_blocks_incomplete_or_stale_data(self):
+        import test_sharing
+        self.cloud.unlink()
+        other=Path(self.fixture.root)/'other'
+        root=other/'root';root.mkdir(parents=True)
+        remote=other/'home/1eb70484/savedata_prospero/PPSA02433';remote.mkdir(parents=True)
+        running=other/'running';running.write_text('PPSA02433')
+        (root/'peers.conf').write_text('127.0.0.1:%d\n'%self.port)
+        (root/'links.conf').write_text('1eb70484 1eb70483\n')
+        self.image.unlink()
+        epoch=int(time.time())-7200
+        b=subprocess.Popen([str(ROOT/'dashboard-host'),str(root),str(other/'home'),'0'],
+                           env=dict(os.environ,PSCLOUD_TEST_RUNNING_TITLES=str(running),PSCLOUD_TEST_UDP_PORT='0'),
+                           stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        try:
+            port=int(b.stdout.readline().split('=',1)[1]);b.stdout.readline()
+            self.request('/api/peers',{'peers':'127.0.0.1:%d'%port})
+            self.request('/api/links',{'user':'1eb70483','linked':'1eb70484'})
+            query='?user=1eb70483&title=PPSA02433'
+            def state():return self.request('/api/sync-status'+query)[1]['state']
+            def image(i):return 'sdimg_'+'s'*60+f'{i:03d}'
+            def create(folder,i):
+                f=folder/image(i);f.write_bytes(self.original);os.utime(f,(epoch,epoch))
+            n=0
+            for total in (64,65,128):
+                for i in range(n,total):create(self.image.parent,i)
+                for i in reversed(range(n,total)):create(remote,i)
+                n=total
+                code,rows=self.request('/api/sync-slots'+query)
+                self.assertEqual(code,200);self.assertTrue(rows['complete'])
+                self.assertEqual((len(rows['here']),len(rows['there'])),(total,total))
+                self.assertEqual(state(),'in_sync')
+                os.utime(remote/image(n-1),(epoch+3600,epoch+3600))
+                self.assertEqual(state(),'cloud_newer')
+                os.utime(remote/image(n-1),(epoch,epoch))
+            # B is running and has an older archive. A refresh must fail without using it.
+            os.utime(remote/image(n-1),(epoch+3600,epoch+3600))
+            spool=root/'spool';spool.mkdir(exist_ok=True)
+            pkg=test_sharing.portable(title='PPSA02433',slots=('newslot',))
+            name='portable-PPSA02433-'+'9'*32+'.zip'
+            (spool/(name+'.sent')).write_bytes(pkg)
+            (spool/(name+'.identity')).write_text('USER_ID=1eb70484\nTITLE=PPSA02433\nSAVE_NAME=WholeGame\nSHA256=%s\nCREATED_UNIX=%d\n'%(hashlib.sha256(pkg).hexdigest(),epoch-3600))
+            ctx=self.selected(slot='WholeGame',closed='yes')
+            for value in ('PPSA02433','unavailable'):
+                running.write_text(value)
+                status,answer=self.request('/api/sync-get',ctx)
+                self.assertEqual(status,400,answer);self.assertIn('fresh backup',answer['message'])
+                self.assertFalse((self.root/'sync/1eb70483-PPSA02433.pending').exists())
+            create(remote,128)
+            self.assertEqual(state(),'incomplete');self.assertEqual(self.request('/api/sync-slots'+query)[0],409)
+            self.assertEqual(self.request('/api/sync-get',ctx)[0],400)
+            (remote/image(128)).unlink();create(self.image.parent,128)
+            self.assertEqual(state(),'incomplete')
+            self.assertFalse(list((self.root/'share').glob('*.check-*')))
+        finally:
+            b.terminate();b.communicate(timeout=5)
 
     def test_sync_with_another_ps5_on_the_local_network(self):
         import test_sharing,test_portable,socket
@@ -1109,10 +1276,15 @@ const found=SaveImport.slots(files);const pkg=SaveImport.pack(found,'7.00');fs.w
             self.request('/api/links',{'user':'1eb70483','linked':'1eb70484'})
             data=self.request('/api/sync-status?user=1eb70483&title=PPSA02433')[1]
             self.assertEqual((data['state'],data['cloud']['source'],data['cloud']['name']),('cloud_newer','network','bilal'))
-            status,got=self.request('/api/sync-get',self.selected(slot='WholeGame',closed='yes'));self.assertEqual(status,200,got)
+            # B has a stored copy but no live slots from which to export. Never silently use it.
+            self.assertEqual(self.request('/api/sync-get',self.selected(slot='WholeGame',closed='yes'))[0],400)
+            self.assertEqual(self.request('/api/sync-get',self.selected(slot='WholeGame',closed='yes',stored_sha='0'*64))[0],400)
+            status,got=self.request('/api/sync-get',self.selected(slot='WholeGame',closed='yes',stored_sha=sha))
+            self.assertEqual(status,200,got);self.assertTrue(got['stored'])
             self.assertEqual(self.image.read_bytes(),self.original)
             status,done=self.request('/api/share-restore',self.selected(closed='yes',confirm='yes',file=got['file'],sha256=got['sha256']));self.assertEqual(status,200,done)
-            self.assertEqual(self.request('/api/sync-status?user=1eb70483&title=PPSA02433')[1]['state'],'in_sync')
+            self.assertEqual(self.request('/api/sync-status?user=1eb70483&title=PPSA02433')[1]['base'],0)
+            self.assertFalse((self.root/'slot-times/1eb70483-PPSA02433').exists())
             # Played here afterwards: this PS5 is newer, never "in sync" while the other holds the older save.
             future=time.time()+5000
             for f in (self.image,second):os.utime(f,(future,future))
@@ -1141,7 +1313,9 @@ const found=SaveImport.slots(files);const pkg=SaveImport.pack(found,'7.00');fs.w
         self.request('/api/preferences',{'auto_upload':'0','activity_refresh':'1','compact_backups':'1'})
         # The other PS5 (B): profile 1eb70484 with an older save of the same game.
         other=Path(self.fixture.root)/'consoleB';live=other/'home/1eb70484/savedata_prospero/PPSA02433';live.mkdir(parents=True)
-        (live/'sdimg_save1').write_bytes(self.original);old=time.time()-5000;os.utime(live/'sdimg_save1',(old,old))
+        old=time.time()-5000
+        for slot in ('save1',SLOT):
+            image=live/('sdimg_'+slot);image.write_bytes(self.original);os.utime(image,(old,old))
         (other/'root/appmeta/PPSA02433').mkdir(parents=True);(other/'root/appmeta/PPSA02433/param.json').write_text(json.dumps({'contentVersion':'01.000.002'}))
         (other/'root/peers.conf').write_text('127.0.0.1:%d\n'%self.port);(other/'root/links.conf').write_text('1eb70484 1eb70483\n')
         b=subprocess.Popen([str(ROOT/'dashboard-host'),str(other/'root'),str(other/'home'),'0'],env=dict(os.environ,PSCLOUD_TEST_UDP_PORT=str(free_udp()),PSCLOUD_TEST_GENERIC_PAYLOADS=str(fixture)),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -1339,6 +1513,13 @@ const found=SaveImport.slots(files);const pkg=SaveImport.pack(found,'7.00');fs.w
             # Get the newer save: the other PS5 backs up its current save first, then it is checked here.
             status,got=self.request('/api/sync-get',self.selected(slot='WholeGame',closed='yes'));self.assertEqual(status,200,got)
             self.assertTrue(list((other/'root/spool').glob('portable-PPSA02433-*.identity')))
+            # A save that changes between download and confirmation invalidates the staged copy.
+            self.save_db(self.root,'1eb70483',[('save1','2026-10-23T10:00:00.00Z'),(SLOT,'2026-10-01T10:00:00.00Z')])
+            stale=self.selected(closed='yes',confirm='yes',file=got['file'],sha256=got['sha256'])
+            self.assertEqual(self.request('/api/share-restore',stale)[0],409)
+            self.assertEqual(self.request(status_url)[1]['base'],0)
+            self.save_db(self.root,'1eb70483',[('save1','2026-10-01T10:00:00.00Z'),(SLOT,'2026-10-01T10:00:00.00Z')])
+            status,got=self.request('/api/sync-get',self.selected(slot='WholeGame',closed='yes'));self.assertEqual(status,200,got)
             status,done=self.request('/api/share-restore',self.selected(closed='yes',confirm='yes',file=got['file'],sha256=got['sha256']));self.assertEqual(status,200,done)
             self.assertEqual(self.request(status_url)[1]['state'],'in_sync')
             # The game saves here afterwards: this PS5 is newer.
@@ -1605,12 +1786,118 @@ const found=SaveImport.slots(files);const pkg=SaveImport.pack(found,'7.00');fs.w
         status,data=self.request('/api/games');self.assertEqual(status,200)
         self.assertEqual(len(data['games']),1);self.assertEqual(data['games'][0]['slot'],SLOT)
 
+    def test_1360_library_keeps_titles_without_installed_metadata_for_each_profile(self):
+        # Issue #8. A backup-capable save must be listed without an installed app entry.
+        self.process.terminate();self.process.communicate(timeout=5)
+        self.start_server(PSCLOUD_TEST_FIRMWARE='13600000')
+        users=('1eb70483','1eb70484')
+        for user in users:
+            path=self.home/user/'savedata_prospero/PPSA80123'
+            path.mkdir(parents=True);(path/'sdimg_GameSlot').write_bytes(self.original)
+        status,page=self.request('/api/games?summary=1')
+        self.assertEqual(status,200)
+        found=[g for g in page['games'] if g['title']=='PPSA80123']
+        self.assertEqual([g['user'] for g in found],list(users))
+        self.assertTrue(all(g['supported'] and not g['installed'] for g in found))
+        for user in users:
+            detail=self.request('/api/games?user='+user+'&title=PPSA80123')[1]
+            self.assertEqual([(g['user'],g['slot']) for g in detail['games']],[(user,'GameSlot')])
+        self.assertEqual(self.request('/api/games?user=1eb70485&title=PPSA80123')[1]['games'],[])
+
     def test_large_game_library_keeps_supported_saves_visible(self):
         another=self.home/'1eb70483/savedata_prospero/PPSA10595';another.mkdir()
         for i in range(300):(another/f'sdimg_replay{i}').write_bytes(b'file')
         status,data=self.request('/api/games');self.assertEqual(status,200)
         self.assertEqual(data['games'][0]['title'],'PPSA02433')
-        self.assertTrue(data['games'][0]['supported']);self.assertTrue(data['truncated'])
+        self.assertTrue(data['games'][0]['supported']);self.assertFalse(data['truncated'])
+        self.assertEqual(len(data['games']),301)
+        first=self.request('/api/games?limit=1')[1]
+        self.assertEqual((first['total'],first['count'],first['truncated']),(2,1,True))
+        second=self.request('/api/games?offset=1&limit=1')[1]
+        self.assertEqual((len(second['games']),second['truncated']),(300,False))
+        status,summary=self.request('/api/games?summary=1&user=1eb70483&limit=48&offset=0')
+        self.assertEqual(status,200,summary)
+        self.assertEqual([g['slot_count'] for g in summary['games']],[1,300])
+        self.assertTrue(all(g['summary'] for g in summary['games']))
+        detail=self.request('/api/games?user=1eb70483&title=PPSA10595')[1]
+        self.assertEqual((detail['total'],len(detail['games'])),(1,300))
+        self.assertTrue(all(not g['summary'] and g['title']=='PPSA10595' for g in detail['games']))
+        self.assertEqual(self.request('/api/games?title=PPSA10595')[0],400)
+        self.assertEqual(self.request('/api/games?summary=2')[0],400)
+
+    def test_library_pages_are_per_profile_and_display_labels_do_not_change_identity(self):
+        import sqlite3
+        for n in range(260):
+            group=self.home/'1eb70484/savedata_prospero'/('PPSA%05d'%(n+3000))
+            group.mkdir(parents=True);(group/'sdimg_save').write_bytes(self.original)
+        self.save_db(self.root,'1eb70484',[('save','2026-10-01T10:00:00.00Z')])
+        location=self.root/'system/system_data/savedata_prospero/1eb70484/db/user/savedata.db'
+        with closing(sqlite3.connect(str(location))) as db, db:
+            db.execute("update savedata set title_id='PPSA03000',main_title='From database'")
+        seen=[]
+        for offset in range(0,260,52):
+            status,page=self.request('/api/games?user=1eb70484&limit=52&offset='+str(offset))
+            self.assertEqual(status,200);self.assertEqual((page['count'],page['total']),(52,260))
+            seen.extend(item['title'] for item in page['games'])
+            self.assertEqual(page['truncated'],offset<208)
+            if not offset:self.assertEqual(page['games'][0]['name'],'From database')
+        self.assertEqual(len(set(seen)),260)
+        self.assertEqual(len(self.request('/api/games')[1]['games']),261)
+        self.assertEqual(self.request('/api/games?offset=-1')[0],400)
+        self.assertEqual(self.request('/api/games?user=../x')[0],400)
+        def first():return self.request('/api/games?user=1eb70484&limit=1')[1]['games'][0]
+        data=self.selected(user='1eb70484',title='PPSA03000',slot='WholeGame',name='Library label')
+        self.assertEqual(self.request('/api/game-label',data)[0],200)
+        game=first()
+        self.assertEqual((game['name'],game['original_name'],game['title'],game['slot']),('Library label','From database','PPSA03000','save'))
+        self.assertTrue(game['custom_name'])
+        self.assertEqual(self.request('/api/game-label',dict(data,name=''))[0],200)
+        self.assertEqual(first()['name'],'From database')
+        self.assertEqual(self.request('/api/game-label',dict(data,title='../outside'))[0],400)
+
+    def test_effective_game_close_and_local_destination(self):
+        self.batch_fixture()
+        def game():return self.request('/api/games')[1]['games'][0]
+        self.assertEqual((game()['on_close'],game()['last_backup']),('global_off',0))
+        self.request('/api/preferences',{'auto_upload':'0','activity_refresh':'1','compact_backups':'1','game_close_backup':'1'})
+        self.assertEqual(game()['on_close'],'watching')
+        options={'title':'PPSA02433','close_backup':'0','backup_all':'1'}
+        self.request('/api/game-settings',options)
+        self.assertEqual(game()['on_close'],'game_off')
+        self.request('/api/game-settings',dict(options,auto_sync='1'))
+        self.assertEqual(game()['on_close'],'sync')
+        status,data=self.request('/api/backup',self.selected(slot='WholeGame',closed='yes'))
+        self.assertEqual(status,200,data);self.assertGreater(game()['last_backup'],0)
+        self.assertFalse(game()['uploaded'])
+        archive=next((self.root/'spool').glob('*.ready'))
+        archive.rename(archive.with_suffix('.sent'))
+        self.assertTrue(game()['uploaded'])
+
+    def test_history_keeps_uploaded_versions_and_checks_identity(self):
+        self.batch_fixture()
+        ctx=self.selected(slot='WholeGame',closed='yes')
+        self.request('/api/preferences',{'auto_upload':'0','activity_refresh':'1','compact_backups':'1'})
+        self.assertEqual(self.request('/api/backup',ctx)[0],200)
+        archive=next((self.root/'spool').glob('*.ready'));original=archive.read_bytes()
+        def history():return self.request('/api/history?user=1eb70483')[1]
+        page=history();self.assertEqual((page['pending'],page['total_pending'],page['count']),(1,1,1))
+        item=page['items'][0];self.assertEqual(item['slot_count'],1)
+        self.assertEqual(item['size'],len(original));self.assertFalse(item['uploaded'])
+        self.assertEqual(self.request('/api/history?user=1eb70484')[1]['count'],0)
+        self.assertEqual(self.request('/api/history?user=../invalid')[0],400)
+        sent=archive.with_suffix('.sent');archive.rename(sent)
+        self.assertEqual(self.request('/api/queue')[1]['count'],0)
+        self.assertTrue(history()['items'][0]['uploaded']);self.assertEqual(history()['pending'],0)
+        chosen=dict(ctx,sha256=item['sha256'],file=item['file'])
+        def download(**changes):return self.binary('/api/queue-download?'+urllib.parse.urlencode(dict(chosen,**changes)))
+        self.assertEqual(download()[2],original)
+        self.assertNotEqual(download(user='1eb70484')[0],200)
+        self.assertNotEqual(download(sha256='0'*64)[0],200)
+        self.assertEqual(self.request('/api/restore-local',dict(chosen,user='1eb70484',confirm='yes'))[0],400)
+        sent.write_bytes(original+b'changed')
+        self.assertNotEqual(download()[0],200)
+        self.assertEqual(self.request('/api/restore-local',dict(chosen,confirm='yes'))[0],400)
+        self.assertEqual(self.image.read_bytes(),self.original)
 
     def test_stop_requires_pairing_and_shuts_down_cleanly(self):
         self.assertEqual(self.request('/api/stop',{},token=False)[0],401)

@@ -110,6 +110,7 @@ static int commit_images(int parent,int source,int stage,int original[2],struct 
         if(bad)return -1;
     }
     char journal[2048];int length=snprintf(journal,sizeof journal,"FORMAT=PSCLOUD_SHARE_RESTORE_V1\nUSER_ID=%s\nTITLE=PPSA02433\nPACKAGE_SHA256=%s\nSTAGE=%s\nROLLBACK0=%s\nROLLBACK1=%s\nORIGINAL0_SHA256=%s\nORIGINAL1_SHA256=%s\n",s->user,s->sha,stage_path,rollback[0],rollback[1],baseline[0],baseline[1]);
+    if(pscloud_restore_blocked(1))return -1;
     if(length<0||(size_t)length>=sizeof journal||bytes_write(parent,".restore-active",(const unsigned char *)journal,(size_t)length)||fsync(parent))return -1;
     unsigned committed=0;int bad=0;
     for(unsigned i=0;i<2;i++) {
@@ -163,7 +164,7 @@ int main(int argc,char **argv) {
     lock=openat(parent,".mount.lock",O_CREAT|O_RDWR|O_NOFOLLOW,0600);if(lock<0||flock(lock,LOCK_EX|LOCK_NB)||pscloud_active_marker(parent)||pscloud_no_foreign_mount())goto done;
     (void)mkdirat(parent,"share",0700);shared=openat(parent,"share",O_RDONLY|O_DIRECTORY|O_NOFOLLOW);if(shared<0)goto done;
     if(check&&(pscloud_read_archive(shared,s.package,&package,&package_size)||pscloud_portable_parse(package,package_size,&portable))) {pscloud_log("ERROR","Portable package rejected before mounting");goto done;}
-    if(restoring&&pscloud_verify_hash(package,package_size,s.sha))goto done;
+    if(restoring&&(pscloud_restore_blocked(0)||pscloud_verify_hash(package,package_size,s.sha)))goto done;
     snprintf(source_path,sizeof source_path,"%s/%s/savedata_prospero/PPSA02433",home,s.user);source=pscloud_open_directory(source_path);if(source<0)goto done;
     for(unsigned i=0;i<2;i++) {char name[96];snprintf(name,sizeof name,"sdimg_%s",slots[i]);original[i]=openat(source,name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
         if(original[i]<0||fstat(original[i],&before[i])||!S_ISREG(before[i].st_mode)||before[i].st_nlink!=1||before[i].st_size<0x860||before[i].st_size>128*1024*1024||pscloud_file_hash(original[i],baseline[i]))goto done;}

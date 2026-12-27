@@ -15,12 +15,19 @@
 #include <unistd.h>
 #include <dirent.h>
 #include <stdio.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <time.h>
 #ifndef PSCLOUD_HOST_TEST
 #include <ps5/kernel.h>
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#include <sys/user.h>
+int sceKernelGetAppInfo(pid_t pid,void *info);
+int sceSystemServiceGetAppIdOfRunningBigApp(void);
+int sceSystemServiceGetAppTitleId(int app_id,char *title_id);
 #endif
 struct selection {char user[17],title[10],slot[64];};
 static char published_archive[144];
@@ -86,13 +93,99 @@ int pscloud_copy_image(int source,int destination) {
        after.st_ctim.tv_sec!=before.st_ctim.tv_sec || after.st_ctim.tv_nsec!=before.st_ctim.tv_nsec)return -1;
     return fsync(destination);
 }
+/* A game can unmount between autosaves. Never infer closure from mounts alone. */
+/* A process may still have an app ID after it exits, until its parent
+ * collects it. Suspended processes still count as running. */
+static int process_exited(int status) {
+#ifdef SZOMB
+    return status==SZOMB;
+#else
+    /* sys/user.h on some SDKs omits the FreeBSD sys/proc.h symbols. */
+    return status==5;
+#endif
+}
+static int game_match(const char *id,const char *target,char current[16]) {
+    if(strncmp(id,"PPSA",4)||strspn(id+4,"0123456789")!=5||id[9])return 0;
+    if(target&&strcmp(id,target))return 0;
+    if(current)memcpy(current,id,10);
+    return 1;
+}
+int pscloud_game_status(const char *target,char current[16]) {
+    if(current)current[0]=0;
+#ifdef PSCLOUD_HOST_TEST
+    const char *path=getenv("PSCLOUD_TEST_RUNNING_TITLES");
+    if(!path)return 0;
+    FILE *f=fopen(path,"r");if(!f)return -1;
+    char list[512]={0};size_t n=fread(list,1,sizeof list-1,f);
+    int failed=ferror(f)||n==sizeof list-1;fclose(f);
+    if(failed||strstr(list,"unavailable"))return -1;
+    char *save=NULL;
+    for(char *id=strtok_r(list," \t\r\n,",&save);id;id=strtok_r(NULL," \t\r\n,",&save)) {
+        int status=!strncmp(id,"exited:",7)?5:1;
+        if(process_exited(status)) {
+            if(!game_match(id+7,NULL,NULL))return -1;
+            continue;
+        }
+        if(game_match(id,target,current))return 1;
+        if(!game_match(id,NULL,NULL))return -1;
+    }
+    return 0;
+#else
+    int app=sceSystemServiceGetAppIdOfRunningBigApp();
+    if(app>0) {
+        char id[16]={0};
+        if(sceSystemServiceGetAppTitleId(app,id))return -1;
+        id[15]=0;
+        if(game_match(id,target,current))return 1;
+        if(!target)return -1; /* An active app with no usable game ID. */
+    }
+    int mib[4]={CTL_KERN,KERN_PROC,KERN_PROC_PROC,0};size_t size=0;
+    if(sysctl(mib,4,NULL,&size,NULL,0)||!size)return -1;
+    size+=size/4;char *buffer=malloc(size);if(!buffer)return -1;
+    if(sysctl(mib,4,buffer,&size,NULL,0)) {free(buffer);return -1;}
+    int found=0,known=0,uncertain=0;size_t offset=0;
+    while(offset<size) {
+        if(size-offset<sizeof(int)) {uncertain=1;break;}
+        struct kinfo_proc *ki=(struct kinfo_proc *)(buffer+offset);
+        if(ki->ki_structsize<=0||(size_t)ki->ki_structsize>size-offset||
+           (size_t)ki->ki_structsize<offsetof(struct kinfo_proc,ki_comm)+sizeof ki->ki_comm) {uncertain=1;break;}
+        offset+=(size_t)ki->ki_structsize;
+        if(process_exited(ki->ki_stat))continue;
+        char info[256]={0};
+        if(sceKernelGetAppInfo(ki->ki_pid,info)) {
+            if(!strncmp(ki->ki_comm,"eboot.bin",sizeof ki->ki_comm))uncertain=1;
+            continue;
+        }
+        known=1;
+        if(!strncmp(ki->ki_comm,"eboot.bin",sizeof ki->ki_comm)&&(!info[0x10]||(!strncmp(info+0x10,"PPSA",4)&&!game_match(info+0x10,NULL,NULL))))uncertain=1;
+        /* The app title is at offset 0x10 in the existing PSCloud process check. */
+        if(game_match(info+0x10,target,current)) {found=1;break;}
+    }
+    free(buffer);return found?1:known&&!uncertain?0:-1;
+#endif
+}
+const char *pscloud_restore_blocked(int committing) {
+#ifdef PSCLOUD_HOST_TEST
+    if(committing&&getenv("PSCLOUD_TEST_REOPEN_BEFORE_COMMIT"))return "Game reopened during staging. Close it and retry";
+#else
+    (void)committing;
+#endif
+    /* Use the dashboard's all-games rule. Some editions save under a different title ID. */
+    int state=pscloud_game_status(NULL,NULL);
+    if(state<0)return "Cannot verify game closure. Wait for game detection and retry";
+    if(state>0)return "Close the running game before replacing saves";
+    if(pscloud_no_foreign_mount())return "Cannot confirm all saves are unmounted. Close the game and retry";
+    return NULL;
+}
 int pscloud_no_foreign_mount(void) {
 #ifdef PSCLOUD_HOST_TEST
     return getenv("PSCLOUD_TEST_FOREIGN_MOUNT")?-1:0;
 #else
     DIR *d=opendir("/mnt/pfs");if(!d)return -1;
     struct dirent *e;int busy=0;
+    errno=0;
     while((e=readdir(d)))if(strcmp(e->d_name,".") && strcmp(e->d_name,".."))busy=1;
+    if(errno)busy=1;
     closedir(d);return busy?-1:0;
 #endif
 }

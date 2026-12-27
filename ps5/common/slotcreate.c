@@ -257,7 +257,50 @@ static int read_step(const char *payload,void *ctx) {return load_sys(payload,ctx
 struct write_ctx {struct sys_files *sys;};
 static int write_step(const char *payload,void *ctx) {return store_sys(payload,((struct write_ctx *)ctx)->sys);}
 
-int pscloud_create_slot(const char *home,const char *system_root,const char *root,const char *user,const char *title,const char *slot,size_t capacity,const struct pscloud_source_sys *from,const char **why) {
+/* An SQLite snapshot includes committed pages even when the source has a journal.
+ * Use an exclusive path per operation. Never discard an older recovery point. */
+static int snapshot_db(int parent,const char *root,const char *db,const char *user,const char *id) {
+    if(mkdirat(parent,"rollback",0700)&&errno!=EEXIST)return -1;
+    int dir=openat(parent,"rollback",O_RDONLY|O_DIRECTORY|O_NOFOLLOW);if(dir<0)return -1;
+    char name[128],path[1400];
+    snprintf(name,sizeof name,"savedata-%s-%s.db.before-create",user,id);
+    int n=snprintf(path,sizeof path,"%s/rollback/%s",root,name);
+    if(n<0||(size_t)n>=sizeof path) {close(dir);return -1;}
+    int fd=openat(dir,name,O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+    if(fd<0) {close(dir);return -1;}
+    int bad=close(fd)!=0;
+    sqlite3 *source=NULL,*dest=NULL;sqlite3_stmt *check=NULL;
+    if(!bad)bad=sqlite3_open_v2(db,&source,SQLITE_OPEN_READONLY,NULL)!=SQLITE_OK;
+    if(!bad)bad=sqlite3_open_v2(path,&dest,SQLITE_OPEN_READWRITE,NULL)!=SQLITE_OK;
+    if(!bad) {
+        sqlite3_backup *copy=sqlite3_backup_init(dest,"main",source,"main");
+        bad=!copy;
+        if(copy) {
+            bad=sqlite3_backup_step(copy,-1)!=SQLITE_DONE;
+            if(sqlite3_backup_finish(copy)!=SQLITE_OK)bad=1;
+        }
+    }
+    if(!bad)bad=sqlite3_prepare_v2(dest,"PRAGMA quick_check",-1,&check,NULL)!=SQLITE_OK;
+    if(!bad) {
+        const unsigned char *answer=sqlite3_step(check)==SQLITE_ROW?sqlite3_column_text(check,0):NULL;
+        bad=!answer||strcmp((const char *)answer,"ok")||sqlite3_step(check)!=SQLITE_DONE;
+    }
+    sqlite3_finalize(check);
+    if(sqlite3_close(dest)!=SQLITE_OK)bad=1;
+    sqlite3_close(source);
+    fd=openat(dir,name,O_RDWR|O_NOFOLLOW);
+    struct stat st;
+    if(fd<0||fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_size<=0||fsync(fd))bad=1;
+    if(fd>=0&&close(fd))bad=1;
+    if(fsync(dir)||fsync(parent))bad=1;
+#ifdef PSCLOUD_HOST_TEST
+    if(getenv("PSCLOUD_TEST_DB_SNAPSHOT_FAIL"))bad=1;
+#endif
+    if(bad)unlinkat(dir,name,0);
+    else pscloud_log("INFO","Verified save database snapshot in rollback/%s",name);
+    close(dir);return bad?-1:0;
+}
+int pscloud_create_slot(struct pscloud_slot_batch *batch,const char *home,const char *system_root,const char *root,const char *user,const char *title,const char *slot,size_t capacity,const struct pscloud_source_sys *from,const char **why) {
     static const char *none="";*why=none;
     if(!name_ok(user,16)||!pscloud_title_valid(title)||!name_ok(slot,31)||!strncmp(slot,"sce_",4)) {*why="Invalid profile, game or slot name";return -1;}
     capacity=(capacity+65535)/65536*65536;if(capacity<0x100000)capacity=0x100000;
@@ -266,7 +309,7 @@ int pscloud_create_slot(const char *home,const char *system_root,const char *roo
     char folder[1200],live[1300],db[1200],template_title[16],template_slot[64],template_image[1300];
     snprintf(folder,sizeof folder,"%s/%s/savedata_prospero/%s",home,user,title);snprintf(live,sizeof live,"%s/sdimg_%s",folder,slot);db_path(system_root,user,db,sizeof db);
     struct stat st,template_st,template_folder;
-    if(!lstat(live,&st)) {*why="This slot already exists";return -1;}
+    if(!lstat(live,&st)||errno!=ENOENT) {*why="Slot is present or its identity could not be checked";batch->stopped=1;return -1;}
     /* The game's identity from its own slot here; for a game this profile never had, from the
      * source slot (keystone and texts), with this profile's account taken from another game. */
     int same_game=!pick_template(home,user,db,title,0,template_title,template_slot,sizeof template_slot);
@@ -326,18 +369,29 @@ int pscloud_create_slot(const char *home,const char *system_root,const char *roo
     struct write_ctx w={&sys};
     if(with_mount(parent,image,mount,slot,write_step,&w)) {*why="The new save container could not be prepared";goto done;}
     /* 3. Into the game's folder, owned like the template's, then listed in the database. */
+    const char *block=pscloud_restore_blocked(0);
+    if(block) {*why=block;batch->stopped=1;goto done;}
+    if(!batch->snapshot_ready) {
+        if(snapshot_db(parent,root,db,user,id)) {
+            *why="Could not verify the save database backup. Check free space and retry";
+            batch->stopped=1;goto done;
+        }
+        batch->snapshot_ready=1;
+    }
     if(lstat(folder,&st)) {
         if(mkdir(folder,0700)||chown(folder,template_folder.st_uid,template_folder.st_gid)||chmod(folder,template_folder.st_mode&07777)) {rmdir(folder);*why="The game's save folder could not be created";goto done;}
         made_folder=1;
     }
-    char temporary[1400];snprintf(temporary,sizeof temporary,"%s/.pscloud-new-%s",folder,slot);unlink(temporary);
-    if(copy_path(image,temporary,&template_st)||rename(temporary,live)) {unlink(temporary);*why="The new slot could not be placed in the game's save folder";goto done;}
+    char temporary[1400];snprintf(temporary,sizeof temporary,"%s/.pscloud-new-%s",folder,id);
+    if(copy_path(image,temporary,&template_st)) {*why="Could not stage the new save slot";goto done;}
+    block=pscloud_restore_blocked(1);
+    if(block||!lstat(live,&st)||errno!=ENOENT||rename(temporary,live)) {
+        unlink(temporary);batch->stopped=1;
+        *why=block?block:"The destination changed or could not be verified";goto done;
+    }
     placed=1;
-    char backup[1300];snprintf(backup,sizeof backup,"%s/rollback",root);(void)mkdir(backup,0700);
-    snprintf(backup,sizeof backup,"%s/rollback/savedata-%s.db.before-create",root,user);unlink(backup);
-    if(copy_path(db,backup,NULL))pscloud_log("WARN","Save list database copy for safety could not be written");
     struct row_texts texts={same_game?NULL:(*main_text?main_text:title),sub_text,detail_text,same_game||!*game_title?(same_game?NULL:title):game_title};
-    if(db_add(db,template_title,template_slot,title,slot,&texts,capacity,now,why))goto done;
+    if(db_add(db,template_title,template_slot,title,slot,&texts,capacity,now,why)) {batch->stopped=1;goto done;}
     if(same_game) {
         char icon_from[1300],icon_to[1300];icon_path(home,user,title,template_slot,icon_from,sizeof icon_from);icon_path(home,user,title,slot,icon_to,sizeof icon_to);
         struct stat icon;if(!lstat(icon_from,&icon)&&S_ISREG(icon.st_mode)) {unlink(icon_to);if(copy_path(icon_from,icon_to,&icon))pscloud_log("WARN","Slot icon not copied");}

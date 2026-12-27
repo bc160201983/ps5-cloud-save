@@ -7,6 +7,7 @@
 #include "common/managed.h"
 #include "common/log.h"
 #include "common/appmeta.h"
+#include "common/library.h"
 #include "common/bundle.h"
 #include "common/google.h"
 #include "common/transfer.h"
@@ -49,76 +50,9 @@ static const unsigned char pscloud_ca_bundle[1]={0};static const size_t pscloud_
 #include <ps5/kernel.h>
 #include <sys/types.h>
 #include <stdarg.h>
-#include <sys/sysctl.h>
-#include <sys/user.h>
-/* Measured on 11.40: the title ID is at byte 0x10 of the app info (e.g. eboot.bin ->
- * "PPSA03671"), not where the SDK ps sample's struct places it. Use a roomy raw buffer. */
-int sceKernelGetAppInfo(pid_t pid,void *info);
-/* The foreground game, as ProsperoMgr reads it. */
-int sceSystemServiceGetAppIdOfRunningBigApp(void);
-int sceSystemServiceGetAppTitleId(int app_id,char *title_id);
 #endif
-/* Whether a process of this game is running: 1 yes, 0 no, -1 process list unavailable.
- * Games may mount saves only while writing, so an unmounted save does not mean closed. */
-static int title_running(const char *title) {
-#ifdef PSCLOUD_HOST_TEST
-    /* Tests name a file listing running titles, or containing "unavailable". */
-    const char *path=getenv("PSCLOUD_TEST_RUNNING_TITLES");char list[256]={0};
-    FILE *f=path?fopen(path,"r"):NULL;if(!f)return 0;
-    size_t n=fread(list,1,sizeof list-1,f);fclose(f);list[n]=0;
-    if(strstr(list,"unavailable"))return -1;
-    return strstr(list,title)!=NULL;
-#else
-    int app=sceSystemServiceGetAppIdOfRunningBigApp();
-    if(app>0) {char running[16]={0};if(!sceSystemServiceGetAppTitleId(app,running)&&!strncmp(running,title,9))return 1;}
-    /* Also scan processes: covers a game that is open but not the foreground app. */
-    int mib[4]={CTL_KERN,KERN_PROC,KERN_PROC_PROC,0};size_t size=0;
-    if(sysctl(mib,4,NULL,&size,NULL,0)||!size)return -1;
-    size+=size/4;char *buffer=malloc(size);if(!buffer)return -1;
-    if(sysctl(mib,4,buffer,&size,NULL,0)) {free(buffer);return -1;}
-    int found=0;unsigned seen=0;
-    for(size_t offset=0;offset+sizeof(int)<=size&&!found;) {
-        struct kinfo_proc *ki=(struct kinfo_proc *)(buffer+offset);
-        if(ki->ki_structsize<=0||offset+(size_t)ki->ki_structsize>size)break;
-        offset+=(size_t)ki->ki_structsize;seen++;
-        char info[256];memset(info,0,sizeof info);
-        if(sceKernelGetAppInfo(ki->ki_pid,info))continue;
-        if(!memcmp(info+0x10,title,9)&&!info[0x19])found=1;
-    }
-    free(buffer);return found?1:seen?0:-1;
-#endif
-}
-/* The game being played, for the home page: 1 found, 0 none, -1 unknown. */
-static int running_game(char title[16]) {
-    title[0]=0;
-#ifdef PSCLOUD_HOST_TEST
-    const char *path=getenv("PSCLOUD_TEST_RUNNING_TITLES");char list[256]={0};
-    FILE *f=path?fopen(path,"r"):NULL;if(!f)return 0;
-    size_t n=fread(list,1,sizeof list-1,f);fclose(f);list[n]=0;
-    if(strstr(list,"unavailable"))return -1;
-    char *game=strstr(list,"PPSA");if(!game)return 0;
-    memcpy(title,game,9);title[9]=0;return pscloud_title_valid(title)?1:0;
-#else
-    int app=sceSystemServiceGetAppIdOfRunningBigApp();
-    if(app>0&&!sceSystemServiceGetAppTitleId(app,title)&&pscloud_title_valid(title))return 1;
-    title[0]=0;
-    int mib[4]={CTL_KERN,KERN_PROC,KERN_PROC_PROC,0};size_t size=0;
-    if(sysctl(mib,4,NULL,&size,NULL,0)||!size)return -1;
-    size+=size/4;char *buffer=malloc(size);if(!buffer)return -1;
-    if(sysctl(mib,4,buffer,&size,NULL,0)) {free(buffer);return -1;}
-    int found=0;
-    for(size_t offset=0;offset+sizeof(int)<=size&&!found;) {
-        struct kinfo_proc *ki=(struct kinfo_proc *)(buffer+offset);
-        if(ki->ki_structsize<=0||offset+(size_t)ki->ki_structsize>size)break;
-        offset+=(size_t)ki->ki_structsize;
-        if(strcmp(ki->ki_comm,"eboot.bin"))continue;
-        char info[256];memset(info,0,sizeof info);
-        if(sceKernelGetAppInfo(ki->ki_pid,info))continue;
-        memcpy(title,info+0x10,9);title[9]=0;found=pscloud_title_valid(title);if(!found)title[0]=0;
-    }
-    free(buffer);return found;
-#endif
-}
+static int title_running(const char *title) {return pscloud_game_status(title,NULL);}
+static int running_game(char title[16]) {return pscloud_game_status(NULL,title);}
 extern int pscloud_backup_main(int,char **);
 extern const char *pscloud_backup_archive(void);
 extern int pscloud_worker_main(int,char **);
@@ -143,12 +77,19 @@ static struct game_setting game_settings[512];static unsigned game_settings_coun
 static pthread_mutex_t settings_mutex=PTHREAD_MUTEX_INITIALIZER;
 static void game_settings_load(void);
 static int game_setting(const char *title,int which);
+static char system_root[1024]; /* "" on the PS5. Tests use a temporary directory. */
+static int game_synced(const char *title);
+static const char *close_policy(const char *title) {
+    if(game_synced(title))return "sync";
+    if(!game_close_backup)return "global_off";
+    return game_setting(title,0)?"watching":"game_off";
+}
 static void batch_json(int sock);
 static time_t newest_container(int titledir);
 static void sync_tick(void);
 static void registry_publish(void);
 static void console_id_load(void);
-static void sync_after_restore(const char *user,const char *title,const char *file);
+static int compact_backup_ex(const struct pscloud_snapshot *chosen,char published[144],int requeue,int *unchanged);
 static void sync_slots_json(int sock,const char *query);
 static long long sync_base(const char *user,const char *title);
 static void sync_received(const char *user,const char *title,char sha[65]);
@@ -165,7 +106,7 @@ static pthread_cond_t clients_done=PTHREAD_COND_INITIALIZER;
 static unsigned clients;
 static _Atomic int background_active,background_result,background_cancelled;
 static pthread_mutex_t cache_mutex=PTHREAD_MUTEX_INITIALIZER;
-static char games_cache[262144],queue_cache[65536];
+static char queue_cache[65536];
 static char background_name[256];
 static void cache_store(char *cache,size_t cap,const char *json) {
     pthread_mutex_lock(&cache_mutex);snprintf(cache,cap,"%s",json);pthread_mutex_unlock(&cache_mutex);
@@ -427,7 +368,7 @@ static int game_settings_save(const char *title,int close_backup,int backup_all,
 }
 static void game_settings_json(int sock,const char *query) {
     char title[16];if(parameter(query,"title",title,sizeof title)||!pscloud_title_valid(title)) {reject(sock,400,"Invalid game");return;}
-    char json[240];snprintf(json,sizeof json,"{\"title\":\"%s\",\"close_backup\":%s,\"backup_all\":%s,\"auto_sync\":%s,\"auto_apply\":%s}",title,game_setting(title,0)?"true":"false",game_setting(title,1)?"true":"false",game_setting(title,2)?"true":"false",game_setting(title,3)?"true":"false");
+    char json[240];snprintf(json,sizeof json,"{\"title\":\"%s\",\"close_backup\":%s,\"backup_all\":%s,\"auto_sync\":%s,\"auto_apply\":%s,\"on_close\":\"%s\"}",title,game_setting(title,0)?"true":"false",game_setting(title,1)?"true":"false",game_setting(title,2)?"true":"false",game_setting(title,3)?"true":"false",close_policy(title));
     respond(sock,200,"application/json",json,strlen(json));
 }
 static void escaped(char *out,size_t max,const char *input) {
@@ -456,44 +397,73 @@ static int remote_snapshot(const struct settings *cloud,const struct pscloud_sna
     if(status!=200 || metadata(text,s) || strcmp(s->user,chosen->user) || strcmp(s->title,chosen->title) || strcmp(s->slot,chosen->slot))return -1;
     return 0;
 }
-static void games(int sock) {
-    const size_t cap=262144;char *json=malloc(cap);if(!json) {message(sock,500,"Out of memory");return;}
-    snprintf(json,cap,"{\"games\":[");size_t pos=strlen(json);unsigned count=0;
-    int dir=pscloud_open_directory(home);if(dir<0) {free(json);message(sock,500,"User save folders unavailable");return;}
-    int scan=openat(dir,".",O_RDONLY | O_DIRECTORY);DIR *users=scan>=0?fdopendir(scan):NULL;
-    if(!users) {if(scan>=0)close(scan);close(dir);free(json);message(sock,500,"User enumeration failed");return;}
-    struct dirent *u;
-    for(unsigned priority=0;priority<2;priority++) {
-    rewinddir(users);
-    while((u=readdir(users)) && count<256) {
-        if(!safe_word(u->d_name,16))continue;
-        char path[1400];snprintf(path,sizeof path,"%s/%s/savedata_prospero",home,u->d_name);
-        int fd=pscloud_open_directory(path);if(fd<0)continue;
-        DIR *titles=fdopendir(fd);if(!titles) {close(fd);continue;}struct dirent *t;
-        while((t=readdir(titles)) && count<256) {
-            if(strlen(t->d_name)!=9 || strncmp(t->d_name,"PPSA",4) || !safe_word(t->d_name,9))continue;
-            if((!strcmp(t->d_name,"PPSA02433"))!=(priority==0))continue;
-            char name[256],escaped_name[1536],meta[1400];int installed=!pscloud_app_meta_dir(appmeta,t->d_name,meta,sizeof meta);
-            pscloud_app_name(appmeta,t->d_name,name,sizeof name);if(!installed)pscloud_save_title_name(home,u->d_name,t->d_name,name,sizeof name);
-            escaped(escaped_name,sizeof escaped_name,name);
-            int titlefd=openat(fd,t->d_name,O_RDONLY | O_DIRECTORY | O_NOFOLLOW);if(titlefd<0)continue;
-            DIR *slots=fdopendir(titlefd);if(!slots) {close(titlefd);continue;}struct dirent *e;
-            while((e=readdir(slots)) && count<256) {
-                if(strncmp(e->d_name,"sdimg_",6) || !strncmp(e->d_name,"sdimg_sce_bu_",13) || !safe_word(e->d_name+6,63))continue;
-                int supported=safe_word(e->d_name+6,63);
-                char main[128],sub[128],detail[256],emain[800],esub[800],edetail[1600];
-                pscloud_save_slot_info(home,u->d_name,t->d_name,e->d_name+6,main,sizeof main,sub,sizeof sub,detail,sizeof detail);
-                escaped(emain,sizeof emain,main);escaped(esub,sizeof esub,sub);escaped(edetail,sizeof edetail,detail);
-                int written=snprintf(json+pos,cap-pos,"%s{\"user\":\"%s\",\"title\":\"%s\",\"slot\":\"%s\",\"name\":\"%s\",\"icon\":\"/api/icon?title=%s\",\"installed\":%s,\"supported\":%s,\"label\":\"%s\",\"sub\":\"%s\",\"detail\":\"%s\"}",count?",":"",u->d_name,t->d_name,e->d_name+6,escaped_name,t->d_name,installed?"true":"false",supported?"true":"false",emain,esub,edetail);
-                if(written<0 || (size_t)written>=cap-pos-4)break;
-                pos+=(size_t)written;count++;
+static void game_label(int sock,const char *form,const struct pscloud_snapshot *chosen) {
+    char name[128],folder[1300],file[1400],source[1400];
+    if(parameter(form,"name",name,sizeof name)) {message(sock,400,"Use up to 127 bytes for the display name");return;}
+    for(const char *c=name;*c;c++)if((unsigned char)*c<32) {message(sock,400,"Use a single line for the display name");return;}
+    snprintf(source,sizeof source,"%s/%s/savedata_prospero/%s",home,chosen->user,chosen->title);
+    int dir=pscloud_open_directory(source);
+    if(dir<0) {message(sock,404,"Choose a game from this profile");return;}
+    close(dir);
+    snprintf(folder,sizeof folder,"%s/labels",root);(void)mkdir(folder,0700);
+    dir=pscloud_open_directory(folder);if(dir<0) {message(sock,500,"Display names are unavailable");return;}
+    snprintf(file,sizeof file,"%s/%s",folder,chosen->title);
+    int bad=*name?atomic_config(file,name):(unlinkat(dir,chosen->title,0)&&errno!=ENOENT);
+    if(fsync(dir))bad=1;
+    close(dir);
+    message(sock,bad?500:200,bad?"Display name could not be saved":*name?"Display name saved on this PS5":"Original game name restored");
+}
+static int page_number(const char *query,const char *key,size_t *result) {
+    char arg[24],prefix[24];snprintf(prefix,sizeof prefix,"%s=",key);
+    if(!strstr(query,prefix))return 0;
+    if(parameter(query,key,arg,sizeof arg)||!arg[0]||strspn(arg,"0123456789")!=strlen(arg))return -1;
+    errno=0;unsigned long n=strtoul(arg,NULL,10);
+    if(errno||n>10000000)return -1;
+    *result=n;return 0;
+}
+/* The flat slot shape stays compatible. Each page contains complete games. */
+static void games(int sock,const char *query) {
+    char user[17]="",title[10]="",summary[2]="";size_t offset=0,limit=0;
+    if((strstr(query,"user=")&&(parameter(query,"user",user,sizeof user)||!safe_word(user,16)))||
+       (strstr(query,"summary=")&&(parameter(query,"summary",summary,sizeof summary)||strcmp(summary,"1")))||
+       (strstr(query,"title=")&&(!*user||parameter(query,"title",title,sizeof title)||!pscloud_title_valid(title)))||
+       page_number(query,"offset",&offset)||page_number(query,"limit",&limit)||limit>512) {
+        message(sock,400,"Invalid library profile or page");return;
+    }
+    struct pscloud_library lib;
+    if(pscloud_library_scan(&lib,home,user,title)) {message(sock,500,"Game library scan failed. Try again");return;}
+    if(offset>lib.count)offset=lib.count;
+    size_t count=lib.count-offset;if(limit&&limit<count)count=limit;
+    if(count)pscloud_library_describe(lib.games+offset,count,home,root,appmeta,system_root);
+    size_t cap=65536,pos=0,slots=0;
+    char *json=malloc(cap);if(!json)goto failed;
+    append(json,cap,&pos,"{\"games\":[");
+    for(size_t i=offset;i<offset+count;i++) {
+        struct pscloud_game *g=&lib.games[i];char display[1536],original[1536];
+        escaped(display,sizeof display,*g->custom?g->custom:g->name);escaped(original,sizeof original,g->name);
+        const char *policy=close_policy(g->title);
+        for(size_t k=0;k<(*summary?1:g->count);k++) {
+            char main[128]="",sub[128]="",detail[256]="",emain[800],esub[800],edetail[1600];
+            if(!*summary)pscloud_save_slot_info(home,g->user,g->title,g->slots[k],main,sizeof main,sub,sizeof sub,detail,sizeof detail);
+            escaped(emain,sizeof emain,main);escaped(esub,sizeof esub,sub);escaped(edetail,sizeof edetail,detail);
+            if(cap-pos<8192) {
+                if(cap>SIZE_MAX/2)goto failed;
+                cap*=2;char *next=realloc(json,cap);if(!next)goto failed;json=next;
             }
-            closedir(slots);
+            if(append(json,cap,&pos,"%s{\"user\":\"%s\",\"title\":\"%s\",\"slot\":\"%s\",\"name\":\"%s\","
+                      "\"original_name\":\"%s\",\"custom_name\":%s,\"icon\":\"/api/icon?title=%s\","
+                      "\"installed\":%s,\"supported\":true,\"label\":\"%s\",\"sub\":\"%s\",\"detail\":\"%s\","
+                      "\"slot_count\":%zu,\"summary\":%s,\"last_backup\":%lld,\"uploaded\":%s,\"on_close\":\"%s\"}",
+                      slots++?",":"",g->user,g->title,g->slots[k],display,original,*g->custom?"true":"false",g->title,
+                      g->installed?"true":"false",emain,esub,edetail,g->count,*summary?"true":"false",g->last_backup,g->uploaded?"true":"false",policy))goto failed;
         }
-        closedir(titles);
     }
-    }
-    closedir(users);close(dir);snprintf(json+pos,cap-pos,"],\"truncated\":%s}",count>=256?"true":"false");cache_store(games_cache,sizeof games_cache,json);respond(sock,200,"application/json",json,strlen(json));free(json);
+    if(append(json,cap,&pos,"],\"total\":%zu,\"offset\":%zu,\"count\":%zu,\"truncated\":%s}",
+              lib.count,offset,count,offset+count<lib.count?"true":"false"))goto failed;
+    pscloud_library_free(&lib);
+    respond(sock,200,"application/json",json,pos);free(json);return;
+failed:
+    pscloud_library_free(&lib);free(json);message(sock,500,"Could not read the full page of games. Try a smaller page");
 }
 /* Read-only: console profiles so a receiver without any saves can still be chosen. */
 static void users(int sock) {
@@ -643,6 +613,77 @@ static void queue_list(int sock) {
         close(dir);
     }
     snprintf(json+pos,sizeof json-pos,"],\"count\":%u,\"truncated\":%s}",count,truncated?"true":"false");cache_store(queue_cache,sizeof queue_cache,json);respond(sock,200,"application/json",json,strlen(json));
+}
+
+/* History shows only archives still held locally. A .sent marker means an
+ * upload was acknowledged. It makes no promise about current cloud retention.
+ * Read a bounded manifest prefix for display only, never as restore identity. */
+static unsigned history_slot_count(int dir,const char *entry,const struct pscloud_snapshot *s) {
+    if(strcmp(s->slot,"WholeGame"))return 1;
+    if(strncmp(entry,"portable-",9))return 0;
+    unsigned char prefix[384]={0};
+    int fd=openat(dir,entry,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(fd<0)return 0;
+    ssize_t n=read(fd,prefix,sizeof prefix-1);close(fd);
+    if(n<100||memcmp(prefix,"PK\003\004",4)||prefix[8]||prefix[9]||
+       prefix[26]!=12||prefix[27]||prefix[28]||prefix[29]||memcmp(prefix+30,"manifest.txt",12))return 0;
+    unsigned count=0,v=0;char title[10];
+    if(sscanf((const char *)prefix+42,"FORMAT=PSCLOUD_PORTABLE_GAME_V%1u\nTITLE=%9s\nSOURCE_FIRMWARE=%*8x\nGAME_VERSION=%*31s\nSLOTS=%3u",
+              &v,title,&count)!=3||(v!=1&&v!=2)||strcmp(s->title,title)||count>128)return 0;
+    return count;
+}
+static void history_list(int sock,const char *query) {
+    char user[17]="",path[1400];snprintf(path,sizeof path,"%s/spool",root);
+    if(strstr(query,"user=")&&(parameter(query,"user",user,sizeof user)||!safe_word(user,16))) {
+        message(sock,400,"Invalid history profile");return;
+    }
+    size_t pos=0,cap=32768,shown=0,pending=0,total_pending=0,unreadable=0;
+    char *json=malloc(cap);
+    if(!json) {message(sock,500,"History is unavailable");return;}
+    append(json,cap,&pos,"{\"items\":[");
+    int dir=pscloud_open_directory(path);
+    DIR *d=dir<0?NULL:fdopendir(dir);
+    if(!d&&(dir>=0||errno!=ENOENT)) {if(dir>=0)close(dir);goto failed;}
+    while(d) {
+        errno=0;struct dirent *e=readdir(d);
+        if(!e) {if(errno)goto failed;break;}
+        size_t n=strlen(e->d_name);
+        int sent=n>5&&!strcmp(e->d_name+n-5,".sent");
+        size_t suffix=sent?5:6;
+        if(n<=suffix||n-suffix>=128||(!sent&&strcmp(e->d_name+n-6,".ready")))continue;
+        char file[128],identity[144];memcpy(file,e->d_name,n-suffix);file[n-suffix]=0;
+        if(!valid_archive(file))continue;
+        struct stat st;
+        if(sent) {
+            snprintf(identity,sizeof identity,"%s.ready",file);
+            if(!fstatat(dir,identity,&st,AT_SYMLINK_NOFOLLOW))continue;
+        }
+        snprintf(identity,sizeof identity,"%s.identity",file);
+        struct pscloud_snapshot s={0};
+        if(pscloud_snapshot_read(dir,identity,&s)||strncmp(file+(!strncmp(file,"portable-",9)?9:10),s.title,9)||
+           fstatat(dir,e->d_name,&st,AT_SYMLINK_NOFOLLOW)||!S_ISREG(st.st_mode)||st.st_size<=0) {unreadable++;continue;}
+        if(!sent)total_pending++;
+        if(*user&&strcmp(s.user,user))continue;
+        if(!sent)pending++;
+        char name[256],label[1536];pscloud_app_name(appmeta,s.title,name,sizeof name);escaped(label,sizeof label,name);
+        if(cap-pos<3072) {
+            if(cap>SIZE_MAX/2)goto failed;
+            cap*=2;char *next=realloc(json,cap);if(!next)goto failed;json=next;
+        }
+        if(append(json,cap,&pos,"%s{\"file\":\"%s\",\"user\":\"%s\",\"title\":\"%s\",\"slot\":\"%s\",\"name\":\"%s\","
+                  "\"created\":%lld,\"size\":%lld,\"slot_count\":%u,\"uploaded\":%s,\"sha256\":\"%s\"}",
+                  shown?",":"",file,s.user,s.title,s.slot,label,s.created,(long long)st.st_size,
+                  history_slot_count(dir,e->d_name,&s),sent?"true":"false",s.sha256))goto failed;
+        shown++;
+    }
+    if(d)closedir(d);
+    d=NULL;
+    if(append(json,cap,&pos,"],\"count\":%zu,\"pending\":%zu,\"total_pending\":%zu,\"unreadable\":%zu}",
+              shown,pending,total_pending,unreadable))goto failed;
+    respond(sock,200,"application/json",json,pos);free(json);return;
+failed:
+    if(d)closedir(d);
+    free(json);message(sock,500,"Could not read the complete backup history");
 }
 
 /* ---------- Storage transparency and USB drives ----------
@@ -1116,7 +1157,7 @@ static long long http_time(const char *text) {
     long long y=year-(mon<2),era=y/400,yoe=y-era*400,mp=(mon+9)%12,doy=(153*mp+2)/5+day-1,doe=yoe*365+yoe/4-yoe/100+doy;
     return (era*146097+doe-719468)*86400LL+h*3600+m*60+sec;
 }
-struct cloud_version {char file[128],user[17],sha[65],peer[64],current[65];long long created,live;};
+struct cloud_version {char file[128],user[17],sha[65],peer[64],current[65];long long created,live,stored_created;};
 /* ---------- Other PS5s on the local network ----------
  * peers.conf lists "ip:port" of other consoles running PSCloud. Each console serves its
  * newest backup per profile and game read-only under /api/peer/, so sync works without a
@@ -1185,8 +1226,12 @@ static void local_current(const char *user,const char *title,const struct cloud_
  * When the game last wrote each save slot (the container's modification time) plus the
  * PS5's own label for it. After a replace, each slot is given the time it was really saved
  * on the other PS5, so times stay comparable across consoles. */
+#define SYNC_SLOTS PSCLOUD_SHARE_SLOTS
+#define SYNC_TIMES (SYNC_SLOTS * 86 + 1)
+#define SYNC_JSON (SYNC_SLOTS * 1750 + 512)
+#define SYNC_INVENTORY_ERROR (-2)
 struct live_slot {char slot[64],label[128],sub[128];long long mtime;};
-static char system_root[1024]; /* "" on the PS5; tests point it at a folder */
+
 static void save_db_path(const char *user,char *out,size_t max) {snprintf(out,max,"%s/system_data/savedata_prospero/%s/db/user/savedata.db",system_root,user);}
 /* Slots that PSCloud filled from the other PS5: "slot source_time db_time_then". While the
  * game has not saved the slot again (same database time), it counts as the source's time. */
@@ -1195,46 +1240,78 @@ static long long received_slot_time(const char *user,const char *title,const cha
     while(fgets(line,sizeof line,f)) {char name[80];long long source,then;if(sscanf(line,"%79s %lld %lld",name,&source,&then)==3&&!strcmp(name,slot)&&then==now_saved)result=source;}
     fclose(f);return result;
 }
+static int slot_order(const void *a,const void *b) {
+    return strcmp(((const struct live_slot *)a)->slot,((const struct live_slot *)b)->slot);
+}
 static int live_slots(const char *user,const char *title,struct live_slot *out,int max) {
-    char path[1400];snprintf(path,sizeof path,"%s/%s/savedata_prospero/%s",home,user,title);DIR *d=opendir(path);int n=0;if(!d)return 0;
+    char path[1400];snprintf(path,sizeof path,"%s/%s/savedata_prospero/%s",home,user,title);DIR *d=opendir(path);int n=0;if(!d)return errno==ENOENT?0:SYNC_INVENTORY_ERROR;
     char db[1400];save_db_path(user,db,sizeof db);struct pscloud_db_slot saved[128];int ns=pscloud_save_db_times(db,title,saved,128);
     struct dirent *e;
-    while((e=readdir(d))&&n<max) {
-        if(strncmp(e->d_name,"sdimg_",6)||!strncmp(e->d_name,"sdimg_sce_bu_",13)||!safe_word(e->d_name+6,63))continue;
-        char file[1700];struct stat st;snprintf(file,sizeof file,"%s/%s",path,e->d_name);if(lstat(file,&st)||!S_ISREG(st.st_mode))continue;
+    for(;;) {
+        errno=0;e=readdir(d);
+        if(!e) {if(errno)n=SYNC_INVENTORY_ERROR;break;}
+        if(strncmp(e->d_name,"sdimg_",6)||!strncmp(e->d_name,"sdimg_sce_bu_",13))continue;
+        if(n>=max||!safe_word(e->d_name+6,63)) {n=SYNC_INVENTORY_ERROR;break;}
+        struct stat st;
+        if(fstatat(dirfd(d),e->d_name,&st,AT_SYMLINK_NOFOLLOW)||!S_ISREG(st.st_mode)) {n=SYNC_INVENTORY_ERROR;break;}
         memset(&out[n],0,sizeof out[n]);snprintf(out[n].slot,sizeof out[n].slot,"%s",e->d_name+6);
         long long when=(long long)st.st_mtime; /* fallback when the save database cannot be read */
         for(int k=0;k<ns;k++)if(!strcmp(saved[k].slot,out[n].slot))when=saved[k].saved;
         long long source=received_slot_time(user,title,out[n].slot,when);out[n].mtime=source?source:when;
         char detail[256];pscloud_save_slot_info(home,user,title,out[n].slot,out[n].label,sizeof out[n].label,out[n].sub,sizeof out[n].sub,detail,sizeof detail);n++;
     }
-    closedir(d);return n;
+    closedir(d);
+    if(n>1)qsort(out,(size_t)n,sizeof *out,slot_order);
+    return n;
 }
-static void live_slots_json(char *json,size_t cap,const struct live_slot *v,int n) {
+static int live_slots_json(char *json,size_t cap,const struct live_slot *v,int n) {
+    if(n<0)return -1;
     size_t pos=(size_t)snprintf(json,cap,"[");
     for(int i=0;i<n;i++) {char a[800],b[800];escaped(a,sizeof a,v[i].label);escaped(b,sizeof b,v[i].sub);
-        if(append(json,cap-2,&pos,"%s{\"slot\":\"%s\",\"mtime\":%lld,\"label\":\"%s\",\"sub\":\"%s\"}",i?",":"",v[i].slot,v[i].mtime,a,b))break;}
-    snprintf(json+pos,cap-pos,"]");
+        if(append(json,cap-2,&pos,"%s{\"slot\":\"%s\",\"mtime\":%lld,\"label\":\"%s\",\"sub\":\"%s\"}",i?",":"",v[i].slot,v[i].mtime,a,b))return -1;}
+    return append(json,cap,&pos,"]");
 }
 static void peer_slots_json(int sock,const char *query) {
     char user[32],title[16];if(parameter(query,"user",user,sizeof user)||!safe_word(user,16)||parameter(query,"title",title,sizeof title)||!pscloud_title_valid(title)) {reject(sock,400,"Invalid request");return;}
-    struct live_slot v[64];int n=live_slots(user,title,v,64);char *json=malloc(200000);if(!json) {reject(sock,500,"Out of memory");return;}
-    memcpy(json,"{\"slots\":",9);live_slots_json(json+9,200000-16,v,n);strcat(json,"}");respond(sock,200,"application/json",json,strlen(json));free(json);
+    struct live_slot v[SYNC_SLOTS];int n=live_slots(user,title,v,SYNC_SLOTS);
+    char *json=malloc(SYNC_JSON);if(!json) {reject(sock,500,"Out of memory");return;}
+    int start=snprintf(json,SYNC_JSON,"{\"complete\":true,\"count\":%d,\"slots\":",n);
+    if(live_slots_json(json+start,SYNC_JSON-(size_t)start-2,v,n))reject(sock,409,"Cannot read the complete slot inventory");
+    else {strcat(json,"}");respond(sock,200,"application/json",json,strlen(json));}
+    free(json);
 }
-/* Parse the other console's list; -1 not reachable, else the count. */
+/* An old peer may silently stop at 64. Never call such an inventory complete. */
 static int peer_slots(const char *peer,const char *user,const char *title,struct live_slot *out,int max) {
-    char path[200];snprintf(path,sizeof path,"/api/peer/slots?user=%s&title=%s",user,title);char *body=malloc(200001);size_t got=0;if(!body)return -1;
-    long status=peer_get(peer,path,body,200000,&got,8);if(!status) {free(body);return -1;}
-    if(status!=200) {free(body);return 0;}
-    int n=0;
-    for(char *at=body;n<max&&(at=strstr(at,"{\"slot\":\""));at++) {
-        memset(&out[n],0,sizeof out[n]);json_text(at,"slot",out[n].slot,sizeof out[n].slot);if(!safe_word(out[n].slot,63))continue;
-        out[n].mtime=json_number(at,"mtime");char *next=strstr(at+1,"{\"slot\":\"");char saved=0;if(next) {saved=*next;*next=0;}
+    char path[200];snprintf(path,sizeof path,"/api/peer/slots?user=%s&title=%s",user,title);
+    char *body=calloc(1,SYNC_JSON+1);size_t got=0;if(!body)return SYNC_INVENTORY_ERROR;
+    long status=peer_get(peer,path,body,SYNC_JSON,&got,8);
+    if(status!=200) {free(body);return status||got?SYNC_INVENTORY_ERROR:-1;}
+    int n=0,complete=strstr(body,"\"complete\":true")!=NULL;
+    if(!strstr(body,"\"slots\":[")||strstr(body,"\"complete\":false")||got<2||strcmp(body+got-2,"]}"))goto invalid;
+    for(char *at=body;(at=strstr(at,"{\"slot\":\""));at++) {
+        if(n>=max)goto invalid;
+        memset(&out[n],0,sizeof out[n]);
+        char *next=strstr(at+1,"{\"slot\":\"");if(next)*next=0;
+        if(json_text(at,"slot",out[n].slot,sizeof out[n].slot)||!safe_word(out[n].slot,63))goto invalid;
+        out[n].mtime=json_number(at,"mtime");if(out[n].mtime<=0)goto invalid;
         json_text(at,"label",out[n].label,sizeof out[n].label);json_text(at,"sub",out[n].sub,sizeof out[n].sub);
-        if(next)*next=saved;
+        if(next)*next='{';
         n++;
     }
+    if((complete&&json_number(body,"count")!=n)||(!complete&&n>=64))goto invalid;
+    qsort(out,(size_t)n,sizeof *out,slot_order);
+    for(int i=1;i<n;i++)if(!strcmp(out[i-1].slot,out[i].slot))goto invalid;
     free(body);return n;
+invalid:
+    free(body);return SYNC_INVENTORY_ERROR;
+}
+/* Sorted, complete inventory of the snapshot. The same format is used for local
+ * preflight, the peer response, and the pending sync record. */
+static int inventory_times(const char *peer,const char *user,const char *title,char times[SYNC_TIMES]) {
+    struct live_slot v[SYNC_SLOTS];size_t pos=0;times[0]=0;
+    int n=peer&&*peer?peer_slots(peer,user,title,v,SYNC_SLOTS):live_slots(user,title,v,SYNC_SLOTS);
+    for(int i=0;i<n;i++)if(v[i].mtime<=0||append(times,SYNC_TIMES,&pos,"%s%s:%lld",i?";":"",v[i].slot,v[i].mtime))return -1;
+    return n;
 }
 struct slot_compare {int here_newer,there_newer,only_here,only_there,same;long long here_max,there_max;};
 static void compare_slots(const struct live_slot *here,int nh,const struct live_slot *there,int nt,struct slot_compare *c) {
@@ -1245,17 +1322,19 @@ static void compare_slots(const struct live_slot *here,int nh,const struct live_
     for(int j=0;j<nt;j++) {if(there[j].mtime>c->there_max)c->there_max=there[j].mtime;int k=-1;for(int i=0;i<nh;i++)if(!strcmp(here[i].slot,there[j].slot))k=i;if(k<0)c->only_there++;}
 }
 /* After a replace: remember, per slot, the time the game saved it on the other PS5. */
-static void apply_slot_times(const char *user,const char *title,const char *list) {
+static int apply_slot_times(const char *user,const char *title,const char *list) {
     char db[1400];save_db_path(user,db,sizeof db);struct pscloud_db_slot saved[128];int ns=pscloud_save_db_times(db,title,saved,128);
     char dir[1400],path[1500];snprintf(dir,sizeof dir,"%s/slot-times",root);(void)mkdir(dir,0700);snprintf(path,sizeof path,"%s/%s-%s",dir,user,title);
-    char out[8192]="",copy[4096];size_t n=0;snprintf(copy,sizeof copy,"%.4095s",list);
+    char out[SYNC_SLOTS*110+1]="",copy[SYNC_TIMES];size_t n=0;
+    if(strlen(list)>=sizeof copy)return -1;
+    strcpy(copy,list);
     for(char *save=NULL,*tok=strtok_r(copy,";",&save);tok;tok=strtok_r(NULL,";",&save)) {
-        char *colon=strrchr(tok,':');if(!colon)continue;*colon=0;long long when=strtoll(colon+1,NULL,10);if(!safe_word(tok,63)||when<=0)continue;
+        char *colon=strrchr(tok,':');if(!colon)return -1;*colon=0;long long when=strtoll(colon+1,NULL,10);if(!safe_word(tok,63)||when<=0)return -1;
         long long now=0;for(int k=0;k<ns;k++)if(!strcmp(saved[k].slot,tok))now=saved[k].saved;
         if(!now) {char file[1600];struct stat st;snprintf(file,sizeof file,"%s/%s/savedata_prospero/%s/sdimg_%s",home,user,title,tok);if(!lstat(file,&st))now=(long long)st.st_mtime;}
-        n+=(size_t)snprintf(out+n,sizeof out-n,"%s %lld %lld\n",tok,when,now);if(n>=sizeof out-100)break;
+        if(!now||append(out,sizeof out,&n,"%s %lld %lld\n",tok,when,now))return -1;
     }
-    atomic_config(path,out);
+    return atomic_config(path,out);
 }
 static int peer_latest(const char *peer,const char *user,const char *title,struct cloud_version *out) {
     char path[200],body[1024];size_t got=0;snprintf(path,sizeof path,"/api/peer/latest?user=%s&title=%s",user,title);
@@ -1263,12 +1342,12 @@ static int peer_latest(const char *peer,const char *user,const char *title,struc
     if(!status)return -1; /* not reachable */
     if(status!=200)return 0;
     memset(out,0,sizeof *out);json_text(body,"file",out->file,sizeof out->file);json_text(body,"sha256",out->sha,sizeof out->sha);out->created=json_number(body,"created");
-    json_text(body,"current",out->current,sizeof out->current);out->live=json_number(body,"live");
+    json_text(body,"current",out->current,sizeof out->current);out->live=json_number(body,"live");out->stored_created=out->created;
     if(!valid_archive(out->file)||strlen(out->sha)!=64)return 0;
     snprintf(out->user,sizeof out->user,"%.16s",user);snprintf(out->peer,sizeof out->peer,"%.63s",peer);return 1;
 }
 static void peer_info_json(int sock) {
-    char json[8192];int pos=snprintf(json,sizeof json,"{\"console\":\"%s\",\"firmware\":\"%x.%02x\",\"version\":\"%s\",\"profiles\":[",console_id,firmware_id>>24,(firmware_id>>16)&255,PSCLOUD_VERSION);
+    char json[8192];int pos=snprintf(json,sizeof json,"{\"snapshot\":1,\"console\":\"%s\",\"firmware\":\"%x.%02x\",\"version\":\"%s\",\"profiles\":[",console_id,firmware_id>>24,(firmware_id>>16)&255,PSCLOUD_VERSION);
     DIR *d=opendir(home);struct dirent *u;unsigned n=0;
     while(d&&(u=readdir(d))&&n<16) {if(!safe_word(u->d_name,16))continue;char name[64],shown[400];if(profile_name(u->d_name,name,sizeof name))snprintf(name,sizeof name,"Profile %.16s",u->d_name);escaped(shown,sizeof shown,name);
         pos+=snprintf(json+pos,sizeof json-(size_t)pos,"%s{\"user\":\"%s\",\"name\":\"%s\"}",n++?",":"",u->d_name,shown);}
@@ -1411,13 +1490,16 @@ static void sync_received(const char *user,const char *title,char sha[65]) {
     char path[1400];snprintf(path,sizeof path,"%s/sync/%s-%s",root,user,title);FILE *f=fopen(path,"r");long long when;sha[0]=0;
     if(f) {if(fscanf(f,"WHEN=%lld\nSHA=%64s",&when,sha)!=2||strlen(sha)!=64)sha[0]=0;fclose(f);}
 }
-enum {SYNC_UNKNOWN,SYNC_NONE,SYNC_IN,SYNC_CLOUD,SYNC_LOCAL,SYNC_CONFLICT,SYNC_ONLY_HERE,SYNC_OFFLINE};
-static const char *const sync_names[]={"unknown","not_in_cloud","in_sync","cloud_newer","local_newer","conflict","only_here","other_offline"};
+enum {SYNC_UNKNOWN,SYNC_NONE,SYNC_IN,SYNC_CLOUD,SYNC_LOCAL,SYNC_CONFLICT,SYNC_ONLY_HERE,SYNC_OFFLINE,SYNC_INCOMPLETE};
+static const char *const sync_names[]={"unknown","not_in_cloud","in_sync","cloud_newer","local_newer","conflict","only_here","other_offline","incomplete"};
 static int sync_state(const char *user,const char *title,struct cloud_version *newest_other,long long *local_time) {
     struct settings cloud={0};int has_cloud=!pscloud_configure(cloudpath,&cloud);
     char peers[8][64];int peer_count=peers_list(peers);
-    memset(newest_other,0,sizeof *newest_other);
+    memset(newest_other,0,sizeof *newest_other);*local_time=0;
     if(!has_cloud&&!peer_count)return SYNC_UNKNOWN;
+    struct live_slot here[SYNC_SLOTS],there[SYNC_SLOTS];
+    int nh=live_slots(user,title,here,SYNC_SLOTS);
+    if(nh<0) {memset(cloud.password,0,sizeof cloud.password);return SYNC_INCOMPLETE;}
     char path[1400];snprintf(path,sizeof path,"%s/%s/savedata_prospero/%s",home,user,title);int fd=pscloud_open_directory(path);
     *local_time=fd>=0?(long long)newest_container(fd):0;if(fd>=0)close(fd);
     struct cloud_version own={0},v;int got=has_cloud?cloud_newest(&cloud,user,title,&own):0;
@@ -1433,8 +1515,10 @@ static int sync_state(const char *user,const char *title,struct cloud_version *n
     memset(cloud.password,0,sizeof cloud.password);
     /* Over the network, compare the actual saves: when the game last wrote each slot on each PS5. */
     for(int k=0;k<peer_count;k++)for(int i=0;i<n;i++) {
-        struct live_slot here[64],there[64];int nt=peer_slots(peers[k],linked[i],title,there,64);if(nt<=0)continue;
-        int nh=live_slots(user,title,here,64);struct slot_compare c;compare_slots(here,nh,there,nt,&c);
+        int nt=peer_slots(peers[k],linked[i],title,there,SYNC_SLOTS);
+        if(nt==SYNC_INVENTORY_ERROR)return SYNC_INCOMPLETE;
+        if(nt<=0)continue;
+        struct slot_compare c;compare_slots(here,nh,there,nt,&c);
         if(strcmp(newest_other->peer,peers[k])||strcmp(newest_other->user,linked[i])) { /* fetch from this PS5; it backs up first */
             struct cloud_version found;if(peer_latest(peers[k],linked[i],title,&found)>0)*newest_other=found;
             else {memset(newest_other,0,sizeof *newest_other);snprintf(newest_other->user,sizeof newest_other->user,"%.16s",linked[i]);snprintf(newest_other->peer,sizeof newest_other->peer,"%.63s",peers[k]);}
@@ -1481,31 +1565,58 @@ static void sync_status_json(int sock,const char *query) {
     char linked[4][17],peers[8][64];int links=links_for(user,linked),peer_count=peers_list(peers);
     struct settings cloud={0};int has_cloud=!pscloud_configure(cloudpath,&cloud);memset(cloud.password,0,sizeof cloud.password);
     /* other_found: the linked profile has a copy somewhere; without it "newer" means nothing to compare */
-    char json[1900];snprintf(json,sizeof json,"{\"state\":\"%s\",\"local_time\":%lld,\"base\":%lld,\"cloud\":{\"file\":\"%s\",\"user\":\"%s\",\"name\":\"%s\",\"created\":%lld,\"sha256\":\"%s\",\"source\":\"%s\",\"peer\":\"%s\",\"firmware\":\"%s\"},\"links\":%d,\"other_found\":%s,\"peers\":%d,\"has_cloud\":%s}",
-        sync_names[state],local_time,sync_base(user,title),other.file,other.user,shown,other.created,other.sha,*other.peer?"network":"cloud",other.peer,firmware,links,*other.file||*other.peer?"true":"false",peer_count,has_cloud?"true":"false");
+    char json[1900];snprintf(json,sizeof json,"{\"state\":\"%s\",\"local_time\":%lld,\"base\":%lld,\"cloud\":{\"file\":\"%s\",\"user\":\"%s\",\"name\":\"%s\",\"created\":%lld,\"stored_created\":%lld,\"sha256\":\"%s\",\"source\":\"%s\",\"peer\":\"%s\",\"firmware\":\"%s\"},\"links\":%d,\"other_found\":%s,\"peers\":%d,\"has_cloud\":%s}",
+        sync_names[state],local_time,sync_base(user,title),other.file,other.user,shown,other.created,other.stored_created,other.sha,*other.peer?"network":"cloud",other.peer,firmware,links,*other.file||*other.peer?"true":"false",peer_count,has_cloud?"true":"false");
     respond(sock,200,"application/json",json,strlen(json));
 }
 /* Fetch the newest linked cloud version into share/ and run the staged check for this
  * profile. On success the normal Replace my save step can use it. */
-static int sync_fetch(const char *user,const char *title,char file[128],char sha[65],char *why,size_t why_max) {
-    struct cloud_version other;long long local_time=0;webdav_quiet=1;int state=sync_state(user,title,&other,&local_time);webdav_quiet=0;
-    char slot_times[4096]="";
-    if(*other.peer) {
-        char ask[300],reply[512];size_t got=0;snprintf(ask,sizeof ask,"/api/peer/backup?from=%s&to=%s&title=%s",user,other.user,title);
-        CURL *c=curl_easy_init();
-        if(c) {char url_backup[700];struct peer_body pr={reply,0,sizeof reply-1};snprintf(url_backup,sizeof url_backup,"http://%s%s",other.peer,ask);
+struct sync_request {
+    const char *peer,*user;  /* optional exact sender for push or automatic sync */
+    const char *archive;    /* manual choice of a specific stored checksum */
+    int allow_conflict;
+};
+static int sync_fetch(const char *user,const char *title,char file[128],char sha[65],char *why,size_t why_max,const struct sync_request *request) {
+    struct cloud_version other;long long local_time=0;
+    webdav_quiet=1;int state=sync_state(user,title,&other,&local_time);webdav_quiet=0;
+    int archived=request->archive&&*request->archive;
+    int conflict=state==SYNC_CONFLICT&&request->allow_conflict;
+    if(state==SYNC_INCOMPLETE) {snprintf(why,why_max,"Cannot compare all save slots. Update both consoles or check the save inventory");return -1;}
+    if(!conflict&&state!=SYNC_CLOUD) {snprintf(why,why_max,"No verified newer save. Refresh the comparison before replacing");return -1;}
+    if((request->peer&&strcmp(other.peer,request->peer))||(request->user&&strcmp(other.user,request->user))) {
+        snprintf(why,why_max,"The source PS5 or linked profile changed. Compare saves again");return -1;
+    }
+    char slot_times[SYNC_TIMES]="",local_times[SYNC_TIMES],check_times[SYNC_TIMES];
+    if(inventory_times(NULL,user,title,local_times)<0) {snprintf(why,why_max,"Cannot verify all destination slots");return -1;}
+    if(archived) {
+        if(!*other.peer||!*other.file||strcmp(other.sha,request->archive)) {
+            snprintf(why,why_max,"The dated backup you chose is no longer available");return -1;
+        }
+    } else if(*other.peer) {
+        char ask[300],reply[SYNC_TIMES+512]={0};
+        snprintf(ask,sizeof ask,"/api/peer/backup?from=%s&to=%s&title=%s",user,other.user,title);
+        CURL *c=curl_easy_init();long status=0;CURLcode rc=CURLE_FAILED_INIT;
+        if(c) {
+            char url_backup[700];struct peer_body pr={reply,0,sizeof reply-1};snprintf(url_backup,sizeof url_backup,"http://%s%s",other.peer,ask);
             curl_easy_setopt(c,CURLOPT_URL,url_backup);curl_easy_setopt(c,CURLOPT_PROTOCOLS_STR,"http");curl_easy_setopt(c,CURLOPT_POST,1L);curl_easy_setopt(c,CURLOPT_POSTFIELDS,"");
             curl_easy_setopt(c,CURLOPT_CONNECTTIMEOUT,4L);curl_easy_setopt(c,CURLOPT_TIMEOUT,600L);curl_easy_setopt(c,CURLOPT_NOSIGNAL,1L);
             curl_easy_setopt(c,CURLOPT_WRITEFUNCTION,peer_collect);curl_easy_setopt(c,CURLOPT_WRITEDATA,&pr);
-            CURLcode rc=curl_easy_perform(c);long status=0;curl_easy_getinfo(c,CURLINFO_RESPONSE_CODE,&status);curl_easy_cleanup(c);got=pr.size;reply[got]=0;
-            if(rc!=CURLE_OK||status!=200)pscloud_log("INFO","The other PS5 did not make a fresh backup first (HTTP %ld); using its newest backup",status);
+            rc=curl_easy_perform(c);curl_easy_getinfo(c,CURLINFO_RESPONSE_CODE,&status);curl_easy_cleanup(c);reply[pr.size]=0;
         }
-        struct cloud_version fresh;if(peer_latest(other.peer,other.user,title,&fresh)>0)other=fresh;
-        struct live_slot there[64];int nt=peer_slots(other.peer,other.user,title,there,64);size_t at=0;
-        for(int i=0;i<nt&&at<sizeof slot_times-80;i++)at+=(size_t)snprintf(slot_times+at,sizeof slot_times-at,"%s%s:%lld",at?";":"",there[i].slot,there[i].mtime);
+        char source[32],game[16];
+        if(rc!=CURLE_OK||status!=200||json_number(reply,"snapshot")!=1||
+           json_text(reply,"user",source,sizeof source)||strcmp(source,other.user)||
+           json_text(reply,"title",game,sizeof game)||strcmp(game,title)||
+           json_text(reply,"file",other.file,sizeof other.file)||!valid_archive(other.file)||
+           strncmp(other.file,"portable-",9)||strncmp(other.file+9,title,9)||
+           json_text(reply,"sha256",other.sha,sizeof other.sha)||strlen(other.sha)!=64||
+           json_text(reply,"times",slot_times,sizeof slot_times)||!*slot_times) {
+            pscloud_log("WARN","Fresh peer backup unavailable (HTTP %ld). Sync stopped without applying an older copy",status);
+            snprintf(why,why_max,"A fresh backup could not be verified. Close the game on the sending PS5, check both versions and retry");return -1;
+        }
     }
     if(!*other.file) {snprintf(why,why_max,*other.peer?"Your other PS5 has no backup of this game it can send yet. Close the game there and try again":"No save from your other PS5 was found in the cloud or on your network");return -1;}
-    (void)state;unsigned char *data=malloc(PSCLOUD_RESTORE_MAX+1U);if(!data) {snprintf(why,why_max,"Out of memory");return -1;}
+    unsigned char *data=malloc(PSCLOUD_RESTORE_MAX+1U);if(!data) {snprintf(why,why_max,"Out of memory");return -1;}
     struct response r={(char *)data,0,PSCLOUD_RESTORE_MAX};long status=0;
     if(*other.peer) {
         char path_file[200];snprintf(path_file,sizeof path_file,"/api/peer/file?file=%s",other.file);size_t got=0;
@@ -1520,6 +1631,10 @@ static int sync_fetch(const char *user,const char *title,char file[128],char sha
     int sealed=status==200?pscloud_decrypt_if_needed(data,&r.size):0;
     if(sealed) {free(data);snprintf(why,why_max,sealed==-2?"This cloud save is encrypted. Enter your encryption password in Cloud settings":"Wrong encryption password, or the cloud copy is damaged");return -1;}
     if(status!=200||pscloud_verify_hash(data,r.size,other.sha)||pscloud_share_validate(data,r.size,title)) {free(data);snprintf(why,why_max,"Cloud save could not be downloaded or did not verify");return -1;}
+    if((*slot_times&&(inventory_times(other.peer,other.user,title,check_times)<=0||strcmp(slot_times,check_times)))||
+       inventory_times(NULL,user,title,check_times)<0||strcmp(local_times,check_times)) {
+        free(data);snprintf(why,why_max,"The saves changed during download. Compare again");return -1;
+    }
     char share[1400],id[33],path[1600];snprintf(share,sizeof share,"%s/share",root);(void)mkdir(share,0700);
     if(pscloud_random_id(id)) {free(data);return -1;}
     snprintf(file,128,"portable-%s-%s.zip",title,id);snprintf(path,sizeof path,"%s/%s",share,file);
@@ -1529,27 +1644,70 @@ static int sync_fetch(const char *user,const char *title,char file[128],char sha
     if(bad) {free(data);snprintf(why,why_max,"Could not store the cloud save");return -1;}
     /* A check writes nothing: allow games not installed here and slots this profile lacks; the
      * replace that follows asks first and creates the missing slots. */
-    char published[128],installed_version[32];struct pscloud_share_options options={.skip_missing=1,.create_missing=1,.system_root=system_root};
+    char published[128],installed_version[32];struct pscloud_share_options options={.create_missing=1,.system_root=system_root};
     options.not_installed=pscloud_app_version(appmeta,title,installed_version,sizeof installed_version)!=0;
     bad=pscloud_share_game(home,root,appmeta,user,title,1,data,r.size,&options,published,sha);free(data);
     if(bad) {unlink(path);const char *e=pscloud_share_error();snprintf(why,why_max,"Check failed: %s",*e?e:"see Activity");return -1;}
-    char proof[1700];snprintf(proof,sizeof proof,"%s/%s.check-%s",share,file,user);atomic_config(proof,sha);
-    snprintf(path,sizeof path,"%s/sync",root);(void)mkdir(path,0700);
-    char pending[1400],text[256];snprintf(pending,sizeof pending,"%s/sync/%s-%s.pending",root,user,title);char pending_text[4600];snprintf(pending_text,sizeof pending_text,"FILE=%s\nSHA=%s\nTIMES=%s\n",file,other.sha,slot_times);atomic_config(pending,pending_text);(void)text;
-    pscloud_log("EVENT","Newer save for %s fetched from %s and checked; ready to replace",title,*other.peer?other.peer:"the cloud");
+    char proof[1700],signature[80],pending[1400],record[2*SYNC_TIMES+768];
+    snprintf(proof,sizeof proof,"%s/%s.check-%s",share,file,user);
+    snprintf(signature,sizeof signature,"%s\nSYNC\n",sha);
+    char directory[1400];snprintf(directory,sizeof directory,"%s/sync",root);(void)mkdir(directory,0700);
+    snprintf(pending,sizeof pending,"%s/sync/%s-%s.pending",root,user,title);
+    int len=snprintf(record,sizeof record,"FILE=%s\nSHA=%s\nFROM=%s\nPEER=%s\nSOURCE=%s\nTITLE=%s\nMODE=%s\nTIMES=%s\nLOCAL=%s\n",
+                     file,other.sha,other.user,other.peer,other.file,title,archived?"stored":conflict?"conflict":"newer",slot_times,local_times);
+    if(len<0||(size_t)len>=sizeof record||atomic_config(proof,signature)||atomic_config(pending,record)) {
+        unlink(proof);unlink(path);snprintf(why,why_max,"Could not persist the checked snapshot. Check free space and retry");return -1;
+    }
+    pscloud_log("EVENT","%s backup for %s fetched from %s and checked",archived?"Stored":"Current",title,*other.peer?other.peer:"the cloud");
     return 0;
 }
-/* After a replace: if it used the fetched sync file, this game is now in sync. */
-static void sync_after_restore(const char *user,const char *title,const char *file) {
-    char pending[1400],line[256]={0},sha_line[128]={0},times_line[4700]={0};snprintf(pending,sizeof pending,"%s/sync/%s-%s.pending",root,user,title);FILE *f=fopen(pending,"r");if(!f)return;
-    if(!fgets(line,sizeof line,f))line[0]=0;
-    if(!fgets(sha_line,sizeof sha_line,f))sha_line[0]=0;
-    if(!fgets(times_line,sizeof times_line,f))times_line[0]=0;
-    fclose(f);char expect[200];snprintf(expect,sizeof expect,"FILE=%s\n",file);
-    if(strcmp(line,expect))return;
-    char sha[65]={0};if(!strncmp(sha_line,"SHA=",4))sscanf(sha_line+4,"%64s",sha);
-    if(!strncmp(times_line,"TIMES=",6)) {times_line[strcspn(times_line,"\n")]=0;apply_slot_times(user,title,times_line+6);}
-    sync_mark(user,title,sha);unlink(pending);
+struct sync_pending {
+    char file[128],sha[65],from[17],peer[64],source[128],title[10],mode[16],times[SYNC_TIMES],local[SYNC_TIMES];
+};
+static int sync_record(const char *user,const char *title,struct sync_pending *p) {
+    char path[1400];snprintf(path,sizeof path,"%s/sync/%s-%s.pending",root,user,title);
+    FILE *f=fopen(path,"r");if(!f)return -1;
+    char line[SYNC_TIMES+16];
+    struct {const char *key;char *dst;size_t size;} fields[]={
+#define FIELD(key,member) {key "=",p->member,sizeof p->member}
+        FIELD("FILE",file),FIELD("SHA",sha),FIELD("FROM",from),FIELD("PEER",peer),FIELD("SOURCE",source),
+        FIELD("TITLE",title),FIELD("MODE",mode),FIELD("TIMES",times),FIELD("LOCAL",local)
+#undef FIELD
+    };
+    int bad=0;
+    for(size_t i=0;i<sizeof fields/sizeof fields[0];i++) {
+        size_t n=strlen(fields[i].key);
+        if(!fgets(line,sizeof line,f)||strncmp(line,fields[i].key,n)||!strchr(line,'\n')) {bad=1;break;}
+        line[strcspn(line,"\n")]=0;
+        if(strlen(line+n)>=fields[i].size) {bad=1;break;}
+        strcpy(fields[i].dst,line+n);
+    }
+    if(fgetc(f)!=EOF||ferror(f))bad=1;
+    fclose(f);return bad?-1:0;
+}
+/* This is checked again immediately before live staging, possibly minutes
+ * after the user opened the confirmation. No live times from a different save. */
+static int sync_still_current(const char *user,const char *title,const char *file,const char *sha) {
+    struct sync_pending p;char check[SYNC_TIMES];
+    if(sync_record(user,title,&p)||strcmp(p.file,file)||strcmp(p.sha,sha)||strcmp(p.title,title)||
+       inventory_times(NULL,user,title,check)<0||strcmp(check,p.local))return 0;
+    struct cloud_version other;long long local=0;
+    webdav_quiet=1;int state=sync_state(user,title,&other,&local);webdav_quiet=0;
+    if(strcmp(other.user,p.from)||strcmp(other.peer,p.peer))return 0;
+    if(state!=SYNC_CLOUD&&!(state==SYNC_CONFLICT&&!strcmp(p.mode,"conflict")))return 0;
+    if(!*p.peer||!strcmp(p.mode,"stored"))return !strcmp(other.file,p.source)&&!strcmp(other.sha,sha)&&!*p.times;
+    return *p.times&&inventory_times(p.peer,p.from,title,check)>0&&!strcmp(check,p.times);
+}
+static void sync_after_restore(const char *user,const char *title,const char *file,const char *sha) {
+    struct sync_pending p;
+    if(sync_record(user,title,&p)||strcmp(file,p.file)||strcmp(sha,p.sha)||strcmp(title,p.title))return;
+    if(strcmp(p.mode,"stored")) {
+        if(*p.times&&apply_slot_times(user,title,p.times)) {
+            pscloud_log("WARN","Save replaced, but slot times could not be recorded. Sync remains incomplete");return;
+        }
+        sync_mark(user,title,sha);
+    }
+    char pending[1400];snprintf(pending,sizeof pending,"%s/sync/%s-%s.pending",root,user,title);unlink(pending);
 }
 static void cloud_profiles_json(int sock) {
     struct settings cloud={0};if(pscloud_configure(cloudpath,&cloud)) {respond(sock,200,"application/json","{\"profiles\":[],\"links\":[]}",28);return;}
@@ -1598,7 +1756,7 @@ static void sync_tick(void) {
     }
     pthread_mutex_unlock(&peer_synced_mutex);
     for(unsigned i=0;i<n&&!stopped;i++) {
-        if(!copy[i].auto_sync||title_running(copy[i].title)>0)continue; /* (peer-synced titles are added below) */
+        if(!copy[i].auto_sync||title_running(copy[i].title)!=0)continue; /* (peer-synced titles are added below) */
         DIR *users=opendir(home);struct dirent *u;
         while(users&&(u=readdir(users))&&!stopped) {
             if(!safe_word(u->d_name,16))continue;
@@ -1607,12 +1765,14 @@ static void sync_tick(void) {
             if(state!=SYNC_CLOUD)continue;
             char name[256],file[128],sha[65],why[300];pscloud_app_name(appmeta,copy[i].title,name,sizeof name);
             if(pthread_mutex_trylock(&operation_mutex))return;
-            pscloud_log_open(logpath);int bad=sync_fetch(u->d_name,copy[i].title,file,sha,why,sizeof why);
-            if(!bad&&copy[i].auto_apply&&title_running(copy[i].title)<=0) {
+            pscloud_log_open(logpath);struct sync_request request={.peer=other.peer,.user=other.user};
+            int bad=sync_fetch(u->d_name,copy[i].title,file,sha,why,sizeof why,&request);
+            if(!bad&&copy[i].auto_apply&&!pscloud_restore_blocked(0)) {
                 char published[128],check[65];unsigned char *data=NULL;size_t size=0;char share[1400];snprintf(share,sizeof share,"%s/share",root);int dir=pscloud_open_directory(share);
-                struct pscloud_share_options options={.skip_missing=1,.create_missing=1,.system_root=system_root};
-                bad=dir<0||pscloud_read_archive(dir,file,&data,&size)||pscloud_share_game(home,root,appmeta,u->d_name,copy[i].title,2,data,size,&options,published,check);free(data);if(dir>=0)close(dir);
-                if(!bad) {sync_after_restore(u->d_name,copy[i].title,file);pscloud_notify("Updated %s with your newer save from the cloud",name);}
+                struct pscloud_share_options options={.create_missing=1,.system_root=system_root};
+                bad=!sync_still_current(u->d_name,copy[i].title,file,sha)||dir<0||pscloud_read_archive(dir,file,&data,&size)||
+                    pscloud_verify_hash(data,size,sha)||pscloud_share_game(home,root,appmeta,u->d_name,copy[i].title,2,data,size,&options,published,check);free(data);if(dir>=0)close(dir);
+                if(!bad) {sync_after_restore(u->d_name,copy[i].title,file,sha);pscloud_notify("Updated %s with your newer save from the cloud",name);}
                 else pscloud_log("WARN","Automatic replace of %s stopped; your save is unchanged or a rollback copy was kept",name);
             } else if(!bad)pscloud_notify("A newer save for %s is ready. Open PSCloud to use it",name);
             else pscloud_log("WARN","Sync for %s: %s",name,why);
@@ -1643,35 +1803,66 @@ static void peer_backup(int sock,const char *query,const char *from_ip) {
     if(!peer_known(from_ip)) {reject(sock,403,"Unknown console");return;}
     int n=links_for(to,linked),ok=0;for(int i=0;i<n;i++)if(!strcmp(linked[i],from))ok=1;
     if(!ok) {reject(sock,403,"Profiles not linked");return;}
-    if(title_running(title)>0) {reject(sock,409,"The game is open on this PS5");return;}
+    if(title_running(title)!=0) {reject(sock,409,"Close the game on this PS5 and wait for game detection");return;}
     if(pthread_mutex_trylock(&operation_mutex)) {reject(sock,409,"Busy");return;}
-    char published[144];int unchanged=0;pscloud_log_open(logpath);int bad=backup_one(to,title,published,&unchanged);pthread_mutex_unlock(&operation_mutex);
-    if(bad) {reject(sock,500,"Backup failed");return;}
-    const char *json=unchanged?"{\"ok\":true,\"unchanged\":true}":"{\"ok\":true,\"unchanged\":false}";respond(sock,200,"application/json",json,strlen(json));
+    /* The receiver must get the exact archive just exported, including when
+     * deduplication finds an older copy with identical bytes. */
+    char before[SYNC_TIMES],after[SYNC_TIMES],published[144]={0},spool[1400],identity[160];
+    struct pscloud_snapshot chosen={0},snap={0};
+    snprintf(chosen.user,sizeof chosen.user,"%.16s",to);snprintf(chosen.title,sizeof chosen.title,"%.9s",title);
+    strcpy(chosen.slot,"WholeGame");memset(chosen.sha256,'0',64);
+    pscloud_log_open(logpath);
+    int bad=!pscloud_snapshot_valid(&chosen)||inventory_times(NULL,to,title,before)<=0||
+        compact_backup_ex(&chosen,published,0,NULL)||title_running(title)!=0||
+        inventory_times(NULL,to,title,after)<=0||strcmp(before,after);
+    char *suffix=strrchr(published,'.');
+    if(!suffix||(strcmp(suffix,".ready")&&strcmp(suffix,".sent")))bad=1;
+    if(!bad) {
+        *suffix=0;
+        snprintf(spool,sizeof spool,"%s/spool",root);int dir=pscloud_open_directory(spool);
+        snprintf(identity,sizeof identity,"%s.identity",published);
+        bad=dir<0||!valid_archive(published)||strncmp(published,"portable-",9)||pscloud_snapshot_read(dir,identity,&snap)||
+            strcmp(snap.user,to)||strcmp(snap.title,title)||strcmp(snap.slot,"WholeGame");
+        if(dir>=0)close(dir);
+    }
+    pthread_mutex_unlock(&operation_mutex);
+    if(bad) {reject(sock,409,"Could not verify a fresh backup. Close the game on this PS5 and retry");return;}
+    char json[SYNC_TIMES+512];
+    snprintf(json,sizeof json,"{\"ok\":true,\"snapshot\":1,\"user\":\"%s\",\"title\":\"%s\",\"file\":\"%s\",\"sha256\":\"%s\",\"times\":\"%s\"}",snap.user,snap.title,published,snap.sha256,before);
+    respond(sock,200,"application/json",json,strlen(json));
 }
 /* On the receiving console: POST /api/peer/push?from=<their profile>&to=<our profile>&title=&replace=0|1 */
 static void peer_push(int sock,const char *query,const char *from_ip) {
     char from[32],to[32],title[16],replace[8]="0",linked[4][17];
     if(parameter(query,"from",from,sizeof from)||!safe_word(from,16)||parameter(query,"to",to,sizeof to)||!safe_word(to,16)||parameter(query,"title",title,sizeof title)||!pscloud_title_valid(title)) {reject(sock,400,"Invalid request");return;}
     (void)parameter(query,"replace",replace,sizeof replace);
-    if(!peer_known(from_ip)) {reject(sock,403,"Add the sending PS5 under Other PS5s on your network on this PS5 first");return;}
+    char port[8],endpoint[64],peers[8][64];int matched=0;
+    if(parameter(query,"port",port,sizeof port)||!port[0]||strspn(port,"0123456789")!=strlen(port)) {reject(sock,409,"Update both PS5s to PSCloud 0.34.30 or later");return;}
+    snprintf(endpoint,sizeof endpoint,"%.15s:%s",from_ip,port);
+    int np=peers_list(peers);
+    for(int i=0;i<np;i++)if(!strcmp(endpoint,peers[i]))matched=1;
+    if(!matched) {reject(sock,403,"Add the sending PS5 under Other PS5s on your network on this PS5 first");return;}
     int n=links_for(to,linked),ok=0;for(int i=0;i<n;i++)if(!strcmp(linked[i],from))ok=1;
     if(!ok) {reject(sock,403,"These profiles are not linked on this PS5");return;}
-    if(title_running(title)>0) {reject(sock,409,"The game is open on the other PS5. Close it there and try again");return;}
+    const char *block=pscloud_restore_blocked(0);
+    if(block) {reject(sock,409,block);return;}
     if(pthread_mutex_trylock(&operation_mutex)) {reject(sock,409,"The other PS5 is busy; try again in a moment");return;}
     char name[256],file[128],sha[65],why[300];pscloud_app_name(appmeta,title,name,sizeof name);pscloud_log_open(logpath);
     pscloud_log("EVENT","Your other PS5 (%s) sent a newer save for %s",from_ip,name);
-    int bad=sync_fetch(to,title,file,sha,why,sizeof why);
+    struct sync_request request={.peer=endpoint,.user=from};
+    int bad=sync_fetch(to,title,file,sha,why,sizeof why,&request);
     if(bad) {pthread_mutex_unlock(&operation_mutex);char msg[400];snprintf(msg,sizeof msg,"The other PS5 could not use it: %s",why);reject(sock,400,msg);return;}
-    if(!strcmp(replace,"1")&&remote_replace_allowed()&&title_running(title)<=0) {
+    if(!strcmp(replace,"1")&&remote_replace_allowed()&&!pscloud_restore_blocked(0)) {
         char share[1400],published[128],check[65];snprintf(share,sizeof share,"%s/share",root);int dir=pscloud_open_directory(share);unsigned char *data=NULL;size_t size=0;
-        struct pscloud_share_options options={.skip_missing=1,.create_missing=1,.system_root=system_root};char installed_version[32];
+        struct pscloud_share_options options={.create_missing=1,.system_root=system_root};char installed_version[32];
         options.not_installed=pscloud_app_version(appmeta,title,installed_version,sizeof installed_version)!=0; /* this console allowed remote replaces */
-        bad=dir<0||pscloud_read_archive(dir,file,&data,&size)||pscloud_share_game(home,root,appmeta,to,title,2,data,size,&options,published,check);
+        bad=!sync_still_current(to,title,file,sha)||dir<0||pscloud_read_archive(dir,file,&data,&size)||
+            pscloud_verify_hash(data,size,sha)||pscloud_share_game(home,root,appmeta,to,title,2,data,size,&options,published,check);
         free(data);if(dir>=0)close(dir);
+        if(!bad)sync_after_restore(to,title,file,sha);
         pthread_mutex_unlock(&operation_mutex);
         if(bad) {const char *e=pscloud_share_error();char msg[400];snprintf(msg,sizeof msg,"Checked, but replacing on the other PS5 stopped: %s. Its save is unchanged or a rollback copy was kept",*e?e:"see Activity there");reject(sock,500,msg);return;}
-        sync_after_restore(to,title,file);pscloud_notify("%s was updated with the newer save from your other PS5",name);
+        pscloud_notify("%s was updated with the newer save from your other PS5",name);
         const char *json="{\"ok\":true,\"state\":\"replaced\",\"message\":\"Replaced on the other PS5. A rollback copy of its old save was kept\"}";respond(sock,200,"application/json",json,strlen(json));return;
     }
     pthread_mutex_unlock(&operation_mutex);
@@ -1683,13 +1874,23 @@ static void peer_push(int sock,const char *query,const char *from_ip) {
 /* Both consoles' slots for one game, for the comparison table. */
 static void sync_slots_json(int sock,const char *query) {
     char user[32],title[16];if(parameter(query,"user",user,sizeof user)||!safe_word(user,16)||parameter(query,"title",title,sizeof title)||!pscloud_title_valid(title)) {reject(sock,400,"Choose a profile and game");return;}
-    struct live_slot here[64],there[64];int nh=live_slots(user,title,here,64),nt=0;char peers[8][64],linked[4][17],from[64]="";
-    int np=peers_list(peers),nl=links_for(user,linked);
-    for(int k=0;k<np&&!nt;k++)for(int i=0;i<nl&&!nt;i++) {int got=peer_slots(peers[k],linked[i],title,there,64);if(got>0) {nt=got;snprintf(from,sizeof from,"%.63s",peers[k]);}}
-    char *json=malloc(420000);if(!json) {reject(sock,500,"Out of memory");return;}
-    size_t pos=(size_t)snprintf(json,420000,"{\"peer\":\"%s\",\"here\":",from);live_slots_json(json+pos,200000,here,nh);pos=strlen(json);
-    pos+=(size_t)snprintf(json+pos,420000-pos,",\"there\":");live_slots_json(json+pos,200000,there,nt);strcat(json,"}");
-    respond(sock,200,"application/json",json,strlen(json));free(json);
+    struct live_slot here[SYNC_SLOTS],there[SYNC_SLOTS];int nh=live_slots(user,title,here,SYNC_SLOTS),nt=0;
+    char peers[8][64],linked[4][17],from[64]="";int np=peers_list(peers),nl=links_for(user,linked);
+    for(int k=0;k<np&&!nt;k++)for(int i=0;i<nl&&!nt;i++) {
+        int got=peer_slots(peers[k],linked[i],title,there,SYNC_SLOTS);
+        if(got>0||got==SYNC_INVENTORY_ERROR) {nt=got;snprintf(from,sizeof from,"%.63s",peers[k]);}
+    }
+    size_t cap=2*SYNC_JSON+256;char *json=malloc(cap);if(!json) {reject(sock,500,"Out of memory");return;}
+    size_t pos=(size_t)snprintf(json,cap,"{\"peer\":\"%s\",\"complete\":true,\"here\":",from);
+    int bad=live_slots_json(json+pos,SYNC_JSON,here,nh);
+    if(!bad) {
+        pos=strlen(json);
+        pos+=(size_t)snprintf(json+pos,cap-pos,",\"there\":");
+        bad=live_slots_json(json+pos,SYNC_JSON,there,nt);
+    }
+    if(bad)reject(sock,409,"Save comparison incomplete. No automatic replacement will run");
+    else {strcat(json,"}");respond(sock,200,"application/json",json,strlen(json));}
+    free(json);
 }
 struct background_job {struct settings settings;char spool[1400],files[256][144];unsigned count;};
 static void cloud_prune_uploaded(const struct background_job *job);
@@ -1882,7 +2083,7 @@ static int compact_backup_ex(const struct pscloud_snapshot *chosen,char publishe
     if(found<0||(!found&&duplicate.hash_failed))goto done;
     if(found) {
         if(unchanged)*unchanged=1;
-        if(!requeue) {published[0]=0;result=0;goto done;}
+        if(!requeue) {if(strlen(duplicate.archive)>=144)goto done;strcpy(published,duplicate.archive);result=0;goto done;}
         if(pscloud_snapshot_requeue(dir,duplicate.archive))goto done;
         size_t length=strlen(duplicate.archive),suffix=!strcmp(duplicate.archive+length-6,".ready")?6:5;
         snprintf(published,144,"%.*s.ready",(int)(length-suffix),duplicate.archive);result=0;goto done;
@@ -1930,7 +2131,11 @@ static void download_pc(int sock,const char *query,int local) {
     char file[128];struct pscloud_snapshot s={0},chosen;unsigned char *data=NULL;size_t size=0;
     if(parameter(query,"file",file,sizeof file) || !valid_archive(file)) {message(sock,400,"Invalid backup filename");return;}
     int bad=0;
-    if(local)bad=pending_archive(file,&s,&data,&size);
+    if(local&&strstr(query,"sha256=")) {
+        char sha[65];
+        bad=selection(query,&chosen)||parameter(query,"sha256",sha,sizeof sha)||local_restore_identity(file,&chosen,sha,&s)||
+            local_restore_copy(file,&s,&data,&size);
+    } else if(local)bad=pending_archive(file,&s,&data,&size);
     else {
         struct settings cloud={0};char folder[256],url[4096];
         bad=selection(query,&chosen) || pscloud_configure(cloudpath,&cloud) || remote_snapshot(&cloud,&chosen,file,&s) || pscloud_snapshot_folder(&s,folder,sizeof folder);
@@ -2060,6 +2265,24 @@ static void configure_cloud(int sock,const char *form) {
     if(atomic_config(cloudpath,config)) {message(sock,500,"Could not save private cloud settings");return;}
     memset(config,0,sizeof config);memset(s.password,0,sizeof s.password);message(sock,200,"Nextcloud connected and settings saved");
 }
+/* Slot names are validated by the package reader. At most 128 names total. */
+static void restore_outcome(int sock,const struct pscloud_share_result *r,const char *file,const char *sha) {
+    int partial=r->skipped||r->failed;
+    char json[12000],msg[240];
+    if(partial)snprintf(msg,sizeof msg,"Partial restore. %u written, %u skipped, %u failed. Sync is incomplete. See Activity for details.",r->written,r->skipped,r->failed);
+    else snprintf(msg,sizeof msg,"Restored %u save slot%s. Rollback copies retained. Check progress in-game.",r->written,r->written==1?"":"s");
+    size_t pos=(size_t)snprintf(json,sizeof json,"{\"ok\":true,\"partial\":%s,\"file\":\"%s\",\"sha256\":\"%s\",\"message\":\"%s\"",partial?"true":"false",file,sha,msg);
+    const char *keys[]={"written","skipped","failed"};
+    unsigned counts[]={r->written,r->skipped,r->failed};
+    const char (*lists[])[64]={r->committed,r->omitted,r->errors};
+    for(int k=0;k<3;k++) {
+        pos+=(size_t)snprintf(json+pos,sizeof json-pos,",\"%s\":[",keys[k]);
+        for(unsigned i=0;i<counts[k];i++)pos+=(size_t)snprintf(json+pos,sizeof json-pos,"%s\"%s\"",i?",":"",lists[k][i]);
+        json[pos++]=']';
+    }
+    json[pos++]='}';json[pos]=0;
+    respond(sock,200,"application/json",json,pos);
+}
 static void action(int sock,const char *path,const char *form) {
     pscloud_log("EVENT","Dashboard action: %s",path);
     struct pscloud_snapshot chosen;char closed[8];
@@ -2137,6 +2360,11 @@ static void action(int sock,const char *path,const char *form) {
         message(sock,result?502:200,result?"Selected upload pending; local backup retained":"Selected backup available in cloud");return;
     }
     if(selection(form,&chosen)) {message(sock,400,"Unsupported save selection");return;}
+    if(!strcmp(path,"/api/restore")||!strcmp(path,"/api/restore-local")||!strcmp(path,"/api/share-restore")) {
+        const char *block=pscloud_restore_blocked(0);
+        if(block) {message(sock,409,block);return;}
+    }
+    if(!strcmp(path,"/api/game-label")) {game_label(sock,form,&chosen);return;}
     if(!strcmp(path,"/api/usb-save-game")) {usb_save_game(sock,form,&chosen);return;}
     if(!strcmp(path,"/api/cloud-prune")) {
         char keep[8];int k=cloud_keep;if(!parameter(form,"keep",keep,sizeof keep))k=atoi(keep);
@@ -2152,18 +2380,23 @@ static void action(int sock,const char *path,const char *form) {
         if(parameter(form,"closed",closed,sizeof closed)||strcmp(closed,"yes")) {message(sock,400,"Close the game and switch on Game closed first");return;}
         int np=peers_list(peers),nl=links_for(chosen.user,linked);
         if(!np||!nl) {message(sock,400,"Add your other PS5 under Other PS5s on your network and link your profile first");return;}
-        char published[144];int unchanged=0;pscloud_log_open(logpath);
-        if(backup_one(chosen.user,chosen.title,published,&unchanged)) {message(sock,500,"Could not back up this game first; check Activity");return;}
+        if(title_running(chosen.title)!=0) {message(sock,409,"Close the game and wait for game detection before sending");return;}
         char result[600]="",last[600]="No linked profile was found on your other PS5";int sent=0;
         for(int i=0;i<np&&!sent;i++)for(int k=0;k<nl&&!sent;k++) {
             char info[8192];size_t got=0;if(peer_get(peers[i],"/api/peer/info",info,sizeof info-1,&got,5)!=200) {snprintf(last,sizeof last,"Your other PS5 at %s is not reachable",peers[i]);continue;}
             char needle[40];snprintf(needle,sizeof needle,"\"user\":\"%.16s\"",linked[k]);if(!strstr(info,needle))continue;
+            if(json_number(info,"snapshot")!=1) {snprintf(last,sizeof last,"Update the receiving PS5 to PSCloud 0.34.30 or later");continue;}
             CURL *c=curl_easy_init();if(!c)continue;char url_push[600],body[1024];struct peer_body r={body,0,sizeof body-1};
-            snprintf(url_push,sizeof url_push,"http://%.63s/api/peer/push?from=%.16s&to=%.16s&title=%.9s&replace=%s",peers[i],chosen.user,linked[k],chosen.title,!strcmp(replace,"1")?"1":"0");
+            snprintf(url_push,sizeof url_push,"http://%.63s/api/peer/push?from=%.16s&to=%.16s&title=%.9s&replace=%s&port=%u",peers[i],chosen.user,linked[k],chosen.title,!strcmp(replace,"1")?"1":"0",http_port_number);
             curl_easy_setopt(c,CURLOPT_URL,url_push);curl_easy_setopt(c,CURLOPT_PROTOCOLS_STR,"http");curl_easy_setopt(c,CURLOPT_POST,1L);curl_easy_setopt(c,CURLOPT_POSTFIELDS,"");
             curl_easy_setopt(c,CURLOPT_CONNECTTIMEOUT,4L);curl_easy_setopt(c,CURLOPT_TIMEOUT,600L);curl_easy_setopt(c,CURLOPT_NOSIGNAL,1L);
             curl_easy_setopt(c,CURLOPT_WRITEFUNCTION,peer_collect);curl_easy_setopt(c,CURLOPT_WRITEDATA,&r);
-            CURLcode rc=curl_easy_perform(c);long status=0;curl_easy_getinfo(c,CURLINFO_RESPONSE_CODE,&status);curl_easy_cleanup(c);body[r.size]=0;
+            /* The receiver calls our backup endpoint to get a bound snapshot. Do not
+             * hold the operation lock while waiting for that callback. */
+            pthread_mutex_unlock(&operation_mutex);
+            CURLcode rc=curl_easy_perform(c);
+            pthread_mutex_lock(&operation_mutex);
+            long status=0;curl_easy_getinfo(c,CURLINFO_RESPONSE_CODE,&status);curl_easy_cleanup(c);body[r.size]=0;
             char text[500]="";json_text(body,"message",text,sizeof text);
             if(rc==CURLE_OK&&status==200) {snprintf(result,sizeof result,"%s",*text?text:"Sent to your other PS5");sent=1;}
             else snprintf(last,sizeof last,"%s",*text?text:"Your other PS5 did not answer");
@@ -2179,8 +2412,16 @@ static void action(int sock,const char *path,const char *form) {
     if(!strcmp(path,"/api/sync-get")) {
         char closed[8],file[128],sha[65],why[300];
         if(parameter(form,"closed",closed,sizeof closed)||strcmp(closed,"yes")) {message(sock,400,"Close the game and switch on Game closed first");return;}
-        if(sync_fetch(chosen.user,chosen.title,file,sha,why,sizeof why)) {message(sock,400,why);return;}
-        char json[400];snprintf(json,sizeof json,"{\"ok\":true,\"file\":\"%s\",\"sha256\":\"%s\",\"message\":\"Newer save downloaded and checked. Your save is not changed yet\"}",file,sha);
+        char archive[65]="",conflict[8]="";
+        if((strstr(form,"stored_sha=")&&parameter(form,"stored_sha",archive,sizeof archive))||
+           (strstr(form,"conflict=")&&parameter(form,"conflict",conflict,sizeof conflict))) {message(sock,400,"Invalid sync choice");return;}
+        char peer[64]="",from[17]="";
+        if((strstr(form,"source_peer=")&&parameter(form,"source_peer",peer,sizeof peer))||
+           (strstr(form,"source_user=")&&parameter(form,"source_user",from,sizeof from))) {message(sock,400,"Invalid sync source");return;}
+        struct sync_request request={.archive=archive,.allow_conflict=!strcmp(conflict,"yes"),
+                                     .peer=strstr(form,"source_peer=")?peer:NULL,.user=from[0]?from:NULL};
+        if(sync_fetch(chosen.user,chosen.title,file,sha,why,sizeof why,&request)) {message(sock,400,why);return;}
+        char json[400];snprintf(json,sizeof json,"{\"ok\":true,\"file\":\"%s\",\"sha256\":\"%s\",\"stored\":%s,\"message\":\"%s\"}",file,sha,*archive?"true":"false",*archive?"Dated backup checked. It may be older than the current save":"Save downloaded and checked. Your save is not changed yet");
         respond(sock,200,"application/json",json,strlen(json));return;
     }
     if(!strncmp(path,"/api/share-",11)) {
@@ -2197,13 +2438,19 @@ static void action(int sock,const char *path,const char *form) {
                parameter(form,"sha256",expected,sizeof expected)||strlen(expected)!=64||dir<0||pscloud_read_archive(dir,file,&data,&size)||pscloud_verify_hash(data,size,expected)) {free(data);if(dir>=0)close(dir);message(sock,400,"Selected shared package changed or is unavailable");return;}
         }
         if(restoring) {
-            char proof[240],checked[65]={0};snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);
-            int fd=openat(dir,proof,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);int valid=fd>=0&&read(fd,checked,64)==64&&!strcmp(checked,expected);if(fd>=0)close(fd);
+            char proof[240],checked[80]={0};snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);
+            int fd=openat(dir,proof,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);ssize_t length=fd>=0?read(fd,checked,sizeof checked-1):-1;if(fd>=0)close(fd);
+            int synced=length==70&&!strcmp(checked+64,"\nSYNC\n");
+            int valid=(length==64||synced)&&!memcmp(checked,expected,64);
+            if(synced&&valid&&!sync_still_current(chosen.user,chosen.title,file,expected)) {
+                free(data);close(dir);message(sock,409,"The source, destination or save inventory changed. Compare again before replacing");return;
+            }
             if(!valid||parameter(form,"confirm",confirm,sizeof confirm)||strcmp(confirm,"yes")) {free(data);close(dir);message(sock,400,"Run the staged check for this profile and confirm live replacement first");return;}
         }
         char published[128],only[1024]={0},flag[8];int has_slots=exporting&&strstr(form,"slots=");
         if(has_slots&&parameter(form,"slots",only,sizeof only)) {free(data);if(dir>=0)close(dir);message(sock,400,"Invalid slot selection");return;}
-        struct pscloud_share_options options={.only=only,.system_root=system_root,.live=live};char into[1024]="";
+        struct pscloud_share_result outcome={0};
+        struct pscloud_share_options options={.only=only,.system_root=system_root,.live=live,.result=restoring?&outcome:NULL};char into[1024]="";
         if(!exporting&&strstr(form,"into=")&&(parameter(form,"into",into,sizeof into)||strspn(into,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-=,")!=strlen(into))) {free(data);if(dir>=0)close(dir);message(sock,400,"Invalid save choice");return;}
         options.into=into;
         if(!exporting) {
@@ -2213,7 +2460,17 @@ static void action(int sock,const char *path,const char *form) {
             options.not_installed=!parameter(form,"not_installed",flag,sizeof flag)&&!strcmp(flag,"yes");
         }
         int bad=pscloud_share_game(home,root,appmeta,chosen.user,chosen.title,exporting?0:checking?1:2,data,size,&options,published,sha);free(data);
-        if(!bad&&restoring) {sync_after_restore(chosen.user,chosen.title,file);pscloud_notify("Save replaced for %s. The previous save is kept for rollback",chosen.title);}
+        if(!bad&&restoring&&outcome.written) {
+            if(outcome.skipped||outcome.failed||*into) {
+                pscloud_log("WARN","Restore for %s wrote %u slots, skipped %u, failed %u. Sync was not advanced",chosen.title,outcome.written,outcome.skipped,outcome.failed);
+                if(outcome.skipped||outcome.failed)pscloud_notify("Partial restore for %s. Check Activity",chosen.title);
+            } else {
+                sync_after_restore(chosen.user,chosen.title,file,sha);
+                pscloud_notify("Save replaced for %s. The previous save is kept for rollback",chosen.title);
+            }
+            close(dir);restore_outcome(sock,&outcome,file,sha);return;
+        }
+        if(restoring)bad=1;
         if(!bad&&checking) {char proof[240],proofpath[1800];snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);snprintf(proofpath,sizeof proofpath,"%s/%s",directory,proof);bad=atomic_config(proofpath,sha);}
         if(dir>=0)close(dir);
         if(bad) {
@@ -2222,7 +2479,7 @@ static void action(int sock,const char *path,const char *form) {
             message(sock,400,reason);return;
         }
         if(exporting)prune_shared_keep(2);
-        char json[640];snprintf(json,sizeof json,"{\"ok\":true,\"file\":\"%s\",\"sha256\":\"%s\",\"message\":\"%s\"}",exporting?published:file,sha,exporting?"Shared package ready to download; live saves unchanged":checking?"Staged check passed; live saves unchanged. In-game compatibility is not guaranteed":"Shared save restored; rollback copies retained. Check progress in-game");respond(sock,200,"application/json",json,strlen(json));return;
+        char json[640];snprintf(json,sizeof json,"{\"ok\":true,\"file\":\"%s\",\"sha256\":\"%s\",\"message\":\"%s\"}",exporting?published:file,sha,exporting?"Shared package ready to download. Live saves unchanged":"Staged check passed. Live saves unchanged. Check compatibility in-game after restore");respond(sock,200,"application/json",json,strlen(json));return;
     }
     if(!strcmp(path,"/api/delete-cloud")) {
         char file[128],confirm[8],folder[256],url[4096];struct settings s={0};struct pscloud_snapshot identity;
@@ -2268,7 +2525,12 @@ static void action(int sock,const char *path,const char *form) {
     if(!strcmp(path,"/api/restore-local")) {
         char file[128],confirm[8];struct pscloud_snapshot snapshot;unsigned char *data=NULL;size_t size=0;
         if(parameter(form,"closed",closed,sizeof closed) || strcmp(closed,"yes") || parameter(form,"confirm",confirm,sizeof confirm) || strcmp(confirm,"yes") ||
-           parameter(form,"file",file,sizeof file) || pending_archive(file,&snapshot,&data,&size)) {free(data);message(sock,400,"Select a valid queued backup and confirm the game is closed");return;}
+           parameter(form,"file",file,sizeof file) || !valid_archive(file)) {message(sock,400,"Choose a local backup and confirm game closure");return;}
+        char expected[65];
+        int unavailable=strstr(form,"sha256=")?
+            (parameter(form,"sha256",expected,sizeof expected)||local_restore_identity(file,&chosen,expected,&snapshot)||
+             local_restore_copy(file,&snapshot,&data,&size)):pending_archive(file,&snapshot,&data,&size);
+        if(unavailable) {free(data);message(sock,400,"Backup identity or contents changed. Refresh backup history");return;}
         int bad=strcmp(snapshot.user,chosen.user) || strcmp(snapshot.title,chosen.title) || strcmp(snapshot.slot,chosen.slot) || strcmp(snapshot.slot,"WholeGame");
         char skip[8];int smart=!parameter(form,"skip_identical",skip,sizeof skip)&&!strcmp(skip,"yes");
         if(!bad)bad=restore_game_data(&snapshot,data,size,0,smart);
@@ -2613,7 +2875,7 @@ static void serve(int sock,int *locked) {
     if((!strcmp(method,"GET") && !strcmp(url,"/api/google/status")) ||
        (!strcmp(method,"POST") && (!strcmp(url,"/api/google/begin") || !strcmp(url,"/api/google/poll")))) {google_action(sock,url,body);return;}
     if(!strcmp(url,"/api/preferences") && (!strcmp(method,"GET") || !strcmp(method,"POST"))) {preferences(sock,!strcmp(method,"POST")?body:NULL);return;}
-    if(!strcmp(method,"GET") && !strcmp(url,"/api/games")) {games(sock);return;}
+    if(!strcmp(method,"GET") && !strcmp(url,"/api/games")) {games(sock,query);return;}
     if(!strcmp(method,"GET") && !strcmp(url,"/api/users")) {users(sock);return;}
     if(!strcmp(method,"GET") && !strcmp(url,"/api/save-status")) {save_status(sock,query);return;}
     if(!strcmp(method,"GET") && !strcmp(url,"/api/slot-icon")) {slot_icon(sock,query);return;}
@@ -2634,12 +2896,13 @@ static void serve(int sock,int *locked) {
     if(!strcmp(method,"GET") && !strcmp(url,"/api/running")) {
         char title[16],name[256],escaped_name[1536],json[2048];int found=running_game(title);
         if(found>0) {pscloud_app_name(appmeta,title,name,sizeof name);escaped(escaped_name,sizeof escaped_name,name);}
-        if(found>0)snprintf(json,sizeof json,"{\"known\":true,\"running\":true,\"title\":\"%s\",\"name\":\"%s\",\"icon\":\"/api/icon?title=%s\",\"backup_on_close\":%s}",title,escaped_name,title,game_close_backup?"true":"false");
+        if(found>0)snprintf(json,sizeof json,"{\"known\":true,\"running\":true,\"title\":\"%s\",\"name\":\"%s\",\"icon\":\"/api/icon?title=%s\",\"backup_on_close\":%s,\"on_close\":\"%s\"}",title,escaped_name,title,game_synced(title)||(game_close_backup&&game_setting(title,0))?"true":"false",close_policy(title));
         else snprintf(json,sizeof json,"{\"known\":%s,\"running\":false,\"backup_on_close\":%s}",found<0?"false":"true",game_close_backup?"true":"false");
         respond(sock,200,"application/json",json,strlen(json));return;
     }
     if(!strcmp(method,"GET") && !strcmp(url,"/api/icon")) {game_icon(sock,query);return;}
     if(!strcmp(method,"GET") && !strcmp(url,"/api/backups")) {backups(sock,query);return;}
+    if(!strcmp(method,"GET") && !strcmp(url,"/api/history")) {history_list(sock,query);return;}
     if(!strcmp(method,"GET") && !strcmp(url,"/api/queue")) {queue_list(sock);return;}
     if(!strcmp(method,"GET") && !strcmp(url,"/api/download-pc")) {download_pc(sock,query,0);return;}
     if(!strcmp(method,"GET") && !strcmp(url,"/api/queue-download")) {download_pc(sock,query,1);return;}
@@ -2792,7 +3055,7 @@ static void watch_scan(void) {
                 continue;
             }
             if(newest!=w->mtime) {
-                w->mtime=newest;w->stable=0;
+                w->mtime=newest;w->stable=0;w->attempts=0;
                 if(!w->pending) {w->pending=1;w->attempts=0;w->waiting=0;pscloud_log("INFO","Save changed for %s; backup after the game closes",w->title);}
             } else if(w->pending)w->stable++;
         }
@@ -2985,7 +3248,13 @@ static void *game_close_watch(void *unused) {
             /* Without a process list, only back up after five quiet minutes. */
             if(running<0) {if(!detection_warned) {detection_warned=1;pscloud_log("WARN","Running games cannot be detected on this console; game-close backups wait for 5 minutes without save changes");}if(w->stable<30)continue;}
             if(pthread_mutex_trylock(&operation_mutex))break;
-            watch_backup(&watched[i]);pthread_mutex_unlock(&operation_mutex);
+            /* The game may reopen while we wait for the operation lock. */
+            int again=title_running(w->title);
+            if((again==0||(again<0&&running<0&&w->stable>=30))&&!pscloud_no_foreign_mount()) {
+                if(w->waiting&&again==0)pscloud_log("INFO","%s is now closed. Starting its pending backup",w->title);
+                watch_backup(w);
+            }
+            pthread_mutex_unlock(&operation_mutex);
         }
     }
     pthread_mutex_lock(&clients_mutex);clients--;pthread_cond_broadcast(&clients_done);pthread_mutex_unlock(&clients_mutex);return NULL;

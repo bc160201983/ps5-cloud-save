@@ -12,7 +12,10 @@
  * profile never had can get a slot: keystone and texts from the source, the account and
  * profile number from another save in this profile. */
 struct pscloud_source_sys {const unsigned char *sfo,*keystone;size_t sfo_size,keystone_size;};
-int pscloud_create_slot(const char *home,const char *system_root,const char *root,const char *user,const char *title,const char *slot,size_t capacity,const struct pscloud_source_sys *from,const char **why);
+/* One verified snapshot covers every creation in a restore operation.
+ * A stopped batch must abort even if the user allowed missing slots. */
+struct pscloud_slot_batch {int snapshot_ready,stopped;};
+int pscloud_create_slot(struct pscloud_slot_batch *batch,const char *home,const char *system_root,const char *root,const char *user,const char *title,const char *slot,size_t capacity,const struct pscloud_source_sys *from,const char **why);
 /* Removes a slot that pscloud_create_slot made (container, icon and database row). */
 int pscloud_remove_created_slot(const char *home,const char *system_root,const char *user,const char *title,const char *slot);
 #endif

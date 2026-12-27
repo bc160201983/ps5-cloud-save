@@ -2,13 +2,324 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>PSCloud · Your saves, connected</title>
 <style>
 :root{--bg:#101016;--panel:#191922;--panel2:#20202b;--line:#ffffff0f;--muted:#9292a7;--text:#f1f1fa;--accent:#a895ff;--green:#92dfbf;--red:#ffa9ab}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);padding:11px 17px;font-weight:600;transition:.15s}button:hover{background:#313143;transform:translateY(-1px)}button:disabled{opacity:.4;cursor:not-allowed;transform:none}button.primary{background:var(--accent);color:#181222;border:0}button.primary:hover{background:#beadff}button.ghost{background:transparent}button.danger{color:var(--red)}input,select{width:100%;padding:13px;border:1px solid #ffffff1a;border-radius:10px;background:#111119;color:var(--text);outline:none}input:focus,select:focus{border-color:var(--accent)}input[type=checkbox]{width:auto;accent-color:var(--accent)}label{display:block;margin:18px 0 7px;color:#c5c5d6;font-size:13px}small,.muted{color:var(--muted)}a{color:var(--accent)}.shell{display:flex;min-height:100vh}.sidebar{position:fixed;width:224px;height:100vh;border-right:1px solid var(--line);padding:30px 20px;display:flex;flex-direction:column;background:#121219}.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:750;letter-spacing:-.8px;margin:0 10px 48px}.brand svg{color:var(--accent)}.nav{display:flex;align-items:center;gap:12px;width:100%;padding:13px;border:0;background:transparent;text-align:left;color:var(--muted);margin-bottom:7px}.nav.active{color:#d9d0ff;background:#a895ff14}.nav svg{width:20px;height:20px}.sidebarfooter{margin-top:auto;padding:16px 10px;color:var(--muted);font-size:12px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px}.main{width:100%;margin-left:224px;padding:32px 48px;max-width:1600px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:36px}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--muted);font-weight:700;text-transform:uppercase}.badge{padding:8px 13px;border:1px solid var(--line);border-radius:30px;font-size:12px;color:var(--muted);background:var(--panel)}.badge.connected{color:var(--green)}.hero{border:1px solid #b49aff20;border-radius:24px;background:radial-gradient(ellipse at 90% 30%,#6b47c33b,transparent 60%),linear-gradient(120deg,#20202c,#1b1926);padding:36px;display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:34px}.hero h1{font-size:36px;line-height:1.15;letter-spacing:-1.3px;margin:12px 0 14px;font-weight:700}.hero p{color:#aeabc0;max-width:510px;margin:0 0 24px}.herocircle{height:130px;width:130px;border:1px solid #bba5ff30;border-radius:35px;display:grid;place-items:center;transform:rotate(-8deg);background:#a895ff0a;flex-shrink:0}.herocircle svg{width:70px;height:70px;color:#bfaaff;transform:rotate(8deg)}.sectionhead{display:flex;align-items:center;justify-content:space-between;margin:0 0 18px}.sectionhead h2{margin:0;font-size:20px;letter-spacing:-.5px}.sectionhead p{margin:4px 0 0;font-size:13px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}.game{border:1px solid var(--line);background:var(--panel);border-radius:18px;overflow:hidden;transition:.2s}.game:hover{border-color:#a895ff40}.art{height:145px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 90% 40%,#f8993670,transparent 45%),linear-gradient(120deg,#341b39,#6d3531);display:flex;align-items:center;padding:25px}.art:after{content:'';position:absolute;right:35px;top:-25px;width:150px;height:150px;border:28px solid #ffb96220;border-radius:35px;transform:rotate(35deg)}.arttitle{font-weight:900;font-size:35px;line-height:.9;letter-spacing:-1px;z-index:1;color:#ffcc82;text-shadow:0 3px #4e2633}.arttitle span{font-size:15px;letter-spacing:4px;font-weight:600;color:#f4cfc0}.art.generic{background:linear-gradient(125deg,#29274a,#26384b)}.art.generic .arttitle{font-size:22px;color:#c5c0ed}.gamebody{padding:23px}.gamebody h3{font-size:18px;margin:0 0 6px;letter-spacing:-.3px}.id{font-size:11px;letter-spacing:1px;color:var(--muted)}.slotlist{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0}.slotchip{font-size:11px;border-radius:8px;padding:5px 9px;background:#ffffff07;color:#babacc}.cardfooter{display:flex;justify-content:space-between;align-items:center;margin-top:20px;font-size:12px}.empty{padding:50px;text-align:center;border:1px dashed #ffffff16;border-radius:18px;color:var(--muted)}.hidden{display:none!important}.back{color:var(--muted);margin-bottom:24px}.savehead{display:flex;gap:20px;align-items:flex-end;justify-content:space-between;margin:12px 0 25px}.savehead h1{margin:0;font-size:30px;letter-spacing:-1px}.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:22px}.toolbar select{width:auto;max-width:100%}.toolbar label{margin:0;display:flex;gap:8px;align-items:center;font-size:12px}.versions{display:flex;flex-direction:column;gap:12px}.version{padding:20px 24px;border:1px solid var(--line);border-radius:14px;background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:18px}.version strong{font-size:14px;display:block}.version small{font-size:12px}.version .actions{display:flex;gap:8px}.info{border-radius:12px;background:#a895ff0b;border:1px solid #a895ff1a;padding:16px;color:#bcb4d1;font-size:13px;margin-top:25px}.overlay{position:fixed;inset:0;background:#08080dd9;backdrop-filter:blur(10px);display:grid;place-items:center;z-index:10;padding:24px}.modal{width:min(480px,100%);padding:32px;background:var(--panel);border:1px solid #ffffff16;border-radius:22px;box-shadow:0 30px 100px #0008}.modal h2{margin:0 0 8px;letter-spacing:-.6px}.modal p{color:var(--muted);font-size:13px}.modal .row{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}.toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);padding:16px 24px;background:#292934;border:1px solid #ffffff20;border-radius:14px;max-width:min(700px,90%);z-index:20;box-shadow:0 12px 40px #0008}.toast.error{color:var(--red)}.loading{color:var(--accent)}.log{white-space:pre-wrap;overflow-wrap:anywhere;background:#13131b;padding:25px;border:1px solid var(--line);border-radius:16px;font:12px/1.7 ui-monospace,monospace;max-height:65vh;overflow:auto}.settingspage{max-width:660px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:30px}.subtitle{font-size:13px;color:var(--muted);margin-top:4px}.stats{display:flex;gap:25px;margin:0 0 30px}.stats strong{font-size:25px;display:block}.stats small{font-size:12px}.busybar{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:progress 1.2s linear infinite;z-index:30}@keyframes progress{from{background-position:-400px 0}to{background-position:100vw 0}}@media(max-width:850px){.sidebar{width:76px;padding:25px 12px}.brand{margin:0 9px 35px}.brand span,.nav span,.sidebarfooter{display:none}.nav{justify-content:center;padding:13px 8px}.main{margin-left:76px;padding:25px}.hero{padding:25px}.herocircle{display:none}.hero h1{font-size:31px}.version{align-items:flex-start;flex-direction:column}}@media(max-width:520px){.main{padding:20px 16px}.hero{border-radius:18px}.hero h1{font-size:27px}.topbar{margin-bottom:22px}.savehead{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:1fr}.toolbar{padding:15px}.toolbar select{width:100%}.version{padding:18px}.settingspage{padding:22px}.hero p{font-size:13px}}
-.hero{flex-wrap:wrap}/* ===== Refresh (0.21): navy glass theme. Overrides the base rules above. ===== */:root{--bg:#070a14;--panel:rgba(22,27,45,.72);--panel2:rgba(34,40,64,.85);--line:rgba(148,163,255,.12);--muted:#8f9bbd;--text:#eef1ff;--accent:#8b7bff;--accent2:#4fc3ff;--green:#4ade9b;--red:#ff7a8a;--warn:#f5c451;--glow:0 18px 50px -18px rgba(124,108,255,.55);--fast:180ms;--ui:260ms;--ease:cubic-bezier(.2,.8,.2,1)}body{background:var(--bg);font:15px/1.55 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 600px at 85% -10%,rgba(139,123,255,.22),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(79,195,255,.13),transparent 60%),radial-gradient(800px 600px at 50% 120%,rgba(74,222,155,.08),transparent 60%)}button{border-radius:999px;padding:10px 18px;background:var(--panel2);border:1px solid var(--line);transition:transform var(--fast) var(--ease),background var(--fast),border-color var(--fast),box-shadow var(--ui)}button:hover{background:rgba(52,60,94,.95);border-color:rgba(148,163,255,.28);transform:translateY(-1px)}button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:0;box-shadow:var(--glow)}button.primary:hover{background:linear-gradient(135deg,#9d8fff,#6fd0ff);box-shadow:0 22px 60px -18px rgba(124,108,255,.75)}button.ghost{background:rgba(255,255,255,.03)}button.danger{color:var(--red);border-color:rgba(255,122,138,.25)}input,select{border-radius:12px;background:rgba(8,11,22,.7);border:1px solid var(--line)}input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,123,255,.18)}.sidebar{background:rgba(10,13,26,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-right:1px solid var(--line)}.brand svg{color:var(--accent2);filter:drop-shadow(0 0 10px rgba(79,195,255,.5))}.nav{border-radius:14px;position:relative;transition:background var(--fast),color var(--fast)}.nav:hover{background:rgba(255,255,255,.04);color:var(--text);transform:none}.nav.active{color:#fff;background:linear-gradient(90deg,rgba(139,123,255,.22),rgba(79,195,255,.06))}.nav.active:before{content:'';position:absolute;left:-20px;top:10px;bottom:10px;width:3px;border-radius:3px;background:linear-gradient(var(--accent),var(--accent2))}.badge{background:rgba(255,255,255,.04);border-color:var(--line);backdrop-filter:blur(8px)}.hero{border:1px solid rgba(148,163,255,.18);border-radius:28px;background:linear-gradient(135deg,rgba(139,123,255,.20),rgba(79,195,255,.07) 55%,rgba(22,27,45,.6)),var(--panel);backdrop-filter:blur(16px);box-shadow:0 30px 80px -40px rgba(0,0,0,.8);position:relative;overflow:hidden}.hero:after{content:'';position:absolute;right:-120px;top:-120px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(139,123,255,.35),transparent 70%);pointer-events:none}.hero h1{font-size:34px;letter-spacing:-1.2px;background:linear-gradient(90deg,#fff,#c9c2ff);-webkit-background-clip:text;background-clip:text;color:transparent}.herostats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 22px}.herostat{padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);min-width:110px}.herostat strong{display:block;font-size:22px;letter-spacing:-.5px}.herostat small{font-size:12px}#nowplaying{background:rgba(8,11,22,.55)!important;border-color:rgba(74,222,155,.35)!important;box-shadow:0 0 0 1px rgba(74,222,155,.12),0 20px 50px -25px rgba(74,222,155,.5);z-index:1}#nowplaying .dot{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(74,222,155,.6)}50%{box-shadow:0 0 0 6px rgba(74,222,155,0)}}.settingspage,.toolbar,.version,.log{background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}.settingspage{border-radius:24px}.version{border-radius:18px;transition:border-color var(--fast),transform var(--fast) var(--ease)}.version:hover{border-color:rgba(148,163,255,.25)}.info{background:rgba(79,195,255,.06);border-color:rgba(79,195,255,.18);color:#bcd3ea;border-radius:16px}.empty{border-radius:20px;border-color:rgba(148,163,255,.18);background:rgba(255,255,255,.015)}.toast{background:rgba(24,29,48,.92);backdrop-filter:blur(14px);border-color:var(--line);border-radius:16px;bottom:auto;top:22px;left:auto;right:22px;transform:none;max-width:min(420px,calc(100vw - 44px));animation:slidein var(--ui) var(--ease)}@keyframes slidein{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}/* Game cards: cover art first. */.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}.game{position:relative;border-radius:22px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);transition:transform var(--ui) var(--ease),border-color var(--ui),box-shadow var(--ui);animation:rise .45s var(--ease) both;animation-delay:calc(var(--i,0) * 35ms)}.game:hover{transform:translateY(-4px);border-color:rgba(148,163,255,.35);box-shadow:var(--glow)}.game.running{border-color:rgba(74,222,155,.6);box-shadow:0 0 0 1px rgba(74,222,155,.3),0 20px 50px -22px rgba(74,222,155,.55)}@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}.game .art{height:auto!important;aspect-ratio:1/1;padding:0!important;background:linear-gradient(135deg,#1d2140,#162a3e)!important}@supports not (aspect-ratio:1/1){.game .art{height:210px!important}}.game .art img{height:100%!important;object-fit:cover!important;background:transparent!important;transition:transform .6s var(--ease)}.game:hover .art img{transform:scale(1.05)}.game .art:after{display:none}.game .art:before{content:'';position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,rgba(7,10,20,.85));z-index:3;pointer-events:none}.pills{position:absolute;left:10px;top:10px;z-index:4;display:flex;gap:6px;flex-wrap:wrap}.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.2px;background:rgba(7,10,20,.7);color:#d6dbf5;border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px)}.pill.ok{color:var(--green);border-color:rgba(74,222,155,.35)}.pill.warn{color:var(--warn);border-color:rgba(245,196,81,.35)}.pill.live:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s ease-in-out infinite}.gamebody{padding:14px 16px 16px}.gamebody h3{font-size:16px!important;min-height:42px!important}.game .cardfooter{margin-top:12px}.game .cardfooter button{width:100%;justify-content:center}.game .cardfooter .muted{display:none}.id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.5px;display:inline-block;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.05)}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gamebody{padding:12px}.gamebody h3{font-size:14px!important}.herostat{min-width:0;flex:1}}@media(max-width:850px){#nowplaying{width:100%!important}}/* Manage saves */.gamehero{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(240px,320px);gap:22px;align-items:center;padding:20px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(139,123,255,.16),rgba(79,195,255,.05) 60%),var(--panel);backdrop-filter:blur(14px);margin:6px 0 18px}.gameart{width:120px;height:120px;border-radius:20px;object-fit:cover;background:linear-gradient(135deg,#1d2140,#162a3e);box-shadow:0 18px 40px -20px rgba(0,0,0,.9)}.gamehero h1{margin:4px 0 2px;font-size:28px;letter-spacing:-.8px}.pills.static{position:static;margin-top:10px}.closedcard{display:flex;align-items:center;gap:14px;margin:0;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:rgba(8,11,22,.5);cursor:pointer;transition:border-color var(--fast)}.closedcard:hover{border-color:rgba(148,163,255,.3)}.closedcard strong{display:block;color:var(--text);font-size:14px}.closedcard small{font-size:12px;line-height:1.4}.closedcard input{position:absolute;opacity:0;width:1px;height:1px}.switch{flex-shrink:0;width:46px;height:26px;border-radius:999px;background:rgba(255,255,255,.12);position:relative;transition:background var(--fast)}.switch:after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform var(--ui) var(--ease)}.closedcard input:checked+.switch{background:linear-gradient(135deg,var(--green),#2fbf86)}.closedcard input:checked+.switch:after{transform:translateX(20px)}.closedcard input:focus-visible+.switch{box-shadow:0 0 0 3px rgba(139,123,255,.35)}.tabs{display:flex;gap:6px;padding:6px;border-radius:999px;border:1px solid var(--line);background:rgba(8,11,22,.55);width:max-content;max-width:100%;overflow-x:auto;margin-bottom:18px}.tab{border:0;background:transparent;color:var(--muted);padding:9px 18px;white-space:nowrap}.tab:hover{background:rgba(255,255,255,.05);color:var(--text);transform:none}.tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:var(--glow)}.tabpanel{animation:rise .3s var(--ease) both}.panelintro h3{margin:0 0 4px;font-size:18px}.panelintro{margin:0 0 14px}.tabpanel .toolbar{margin-bottom:14px}.sharegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.sharecard{padding:20px;border-radius:22px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:10px}.sharehead{display:flex;gap:12px;align-items:center}.sharehead strong{display:block;font-size:16px}.sharehead small{font-size:12px}.shareicon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:20px;font-weight:700;background:rgba(139,123,255,.18);color:#c9c2ff}.shareicon.in{background:rgba(79,195,255,.16);color:#9fdcff}.steps{margin:4px 0;padding:0;list-style:none;counter-reset:step;display:grid;gap:8px}.steps li{counter-increment:step;display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#c8cfe8}.steps li:before{content:counter(step);flex-shrink:0;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:rgba(255,255,255,.07);color:var(--text)}.slotpicks{display:flex;flex-wrap:wrap;gap:8px}.slotpicks label{margin:0;display:inline-flex;gap:8px;align-items:center;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:12px;cursor:pointer}.slotpicks label:has(input:checked){border-color:rgba(139,123,255,.5);background:rgba(139,123,255,.12);color:#fff}.sharecard input[type=file]{padding:12px;border-style:dashed}.shareoptions summary{cursor:pointer;color:var(--muted);font-size:13px}.replacebox{margin-top:6px;padding:14px;border-radius:16px;border:1px solid rgba(255,122,138,.2);background:rgba(255,122,138,.05);display:grid;gap:8px}.replacebox label{margin:0}.usbactions{display:flex;gap:8px;flex-wrap:wrap}.syncbanner{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--panel);margin:-6px 0 16px}.syncbanner strong{display:block}.syncbanner small{display:block;line-height:1.4}.syncbanner.ok{border-color:rgba(74,222,155,.4)}.syncbanner.ok strong{color:var(--green)}.syncbanner.warn{border-color:rgba(245,196,81,.4)}.syncbanner.warn strong{color:var(--warn)}.syncbanner.info{border-color:rgba(79,195,255,.45)}.syncbanner.info strong{color:var(--accent2)}.syncbanner.danger{border-color:rgba(255,122,138,.5)}.syncbanner.danger strong{color:var(--red)}.linkrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}.linkrow strong{min-width:130px}.slotcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:16px}.slotcard{display:flex;gap:12px;align-items:center;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}.slotcard img{width:64px;height:36px;border-radius:8px;object-fit:cover;background:#1d2140;flex-shrink:0}.slotcard strong{display:block;font-size:13px;line-height:1.3}.slotcard small{display:block;font-size:11px;word-break:break-all}.slothead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:22px 0 10px}.slothead h3{margin:0}.viewtoggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}.viewtoggle button{padding:5px 12px;border-radius:999px;font-size:12px;background:transparent;border:0;color:var(--muted)}.viewtoggle button.on{background:var(--panel2,rgba(255,255,255,.08));color:var(--text)}.slotcards.compact{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px}.slotcards.compact .slotcard{padding:5px 10px;border-radius:10px;gap:10px}.slotcards.compact .slotcard img{width:36px;height:20px;border-radius:5px}.slotcards.compact .slotcard>div{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1}.slotcards.compact .slotcard strong{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slotcards.compact .slotcard small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;flex-shrink:1;margin-left:auto;opacity:.75}.slotmore{margin:-6px 0 16px}.labresults{display:grid;gap:4px;margin:10px 0;max-height:420px;overflow:auto}.labrow{display:flex;gap:10px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12px}.labrow code{font-size:11px;opacity:.8}.labrow .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.livecard{margin-bottom:6px;border-color:rgba(124,108,255,.45)}.batchline{margin:-8px 0 16px;font-size:13px;color:#c8cfe8}.cleanrows{display:grid;gap:8px}.cleanrow{display:flex;gap:12px;align-items:flex-start;margin:0;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer}.cleanrow:has(input:checked){border-color:rgba(139,123,255,.45);background:rgba(139,123,255,.08)}.cleanrow input{margin-top:3px}.cleanrow strong{display:block;color:var(--text)}.cleanrow small{display:block;line-height:1.4}.cleanrow .locsize{margin-left:auto}.cleanrow.risky:has(input:checked){border-color:rgba(255,122,138,.5);background:rgba(255,122,138,.07)}/* Storage */.storagehero{display:grid;gap:14px}.storagebig{font-size:34px;font-weight:750;letter-spacing:-1px;line-height:1}.stack{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06);gap:2px}.stack span{display:block;height:100%}.legend{display:inline-flex;align-items:center;gap:7px;margin:0 14px 6px 0;font-size:12px;color:#c8cfe8}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}.meter{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:6px}.meter span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:999px}.locgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}.loccard{display:flex;gap:14px;padding:16px;border-radius:20px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(12px)}.loccard.warn{border-color:rgba(245,196,81,.35)}.locicon{flex-shrink:0;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:20px}.locbody{min-width:0;flex:1}.loctop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.locsize{font-weight:700;color:var(--text);white-space:nowrap}.loccard small{display:block;margin-top:4px;line-height:1.45}.locpath{margin-top:8px}.locpath summary{cursor:pointer;font-size:12px;color:var(--accent2)}.locpath code{display:block;margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(8,11,22,.6);font-size:12px;word-break:break-all}.usbgroup{border:1px solid var(--line);border-radius:20px;background:var(--panel);padding:12px;display:grid;gap:8px}.usbgrouphead{display:flex;gap:12px;align-items:center}.usbgrouphead img{width:44px;height:44px;border-radius:12px;object-fit:cover;background:#1d2140}.usbgrouphead strong{display:block}.filerow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.03)}.filerow strong{display:block;font-size:13px}.filerow small{font-size:12px}@media(max-width:850px){.gamehero{grid-template-columns:88px minmax(0,1fr)}.gameart{width:88px;height:88px}.closedcard{grid-column:1/-1}.gamehero h1{font-size:22px}}@media(max-width:520px){.tabs{width:100%}.tab{padding:9px 13px;flex:1}.filerow{flex-direction:column;align-items:flex-start}}</style></head><body>
+.hero{flex-wrap:wrap}/* ===== Refresh (0.21): navy glass theme. Overrides the base rules above. ===== */:root{--bg:#070a14;--panel:rgba(22,27,45,.72);--panel2:rgba(34,40,64,.85);--line:rgba(148,163,255,.12);--muted:#8f9bbd;--text:#eef1ff;--accent:#8b7bff;--accent2:#4fc3ff;--green:#4ade9b;--red:#ff7a8a;--warn:#f5c451;--glow:0 18px 50px -18px rgba(124,108,255,.55);--fast:180ms;--ui:260ms;--ease:cubic-bezier(.2,.8,.2,1)}body{background:var(--bg);font:15px/1.55 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 600px at 85% -10%,rgba(139,123,255,.22),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(79,195,255,.13),transparent 60%),radial-gradient(800px 600px at 50% 120%,rgba(74,222,155,.08),transparent 60%)}button{border-radius:999px;padding:10px 18px;background:var(--panel2);border:1px solid var(--line);transition:transform var(--fast) var(--ease),background var(--fast),border-color var(--fast),box-shadow var(--ui)}button:hover{background:rgba(52,60,94,.95);border-color:rgba(148,163,255,.28);transform:translateY(-1px)}button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:0;box-shadow:var(--glow)}button.primary:hover{background:linear-gradient(135deg,#9d8fff,#6fd0ff);box-shadow:0 22px 60px -18px rgba(124,108,255,.75)}button.ghost{background:rgba(255,255,255,.03)}button.danger{color:var(--red);border-color:rgba(255,122,138,.25)}input,select{border-radius:12px;background:rgba(8,11,22,.7);border:1px solid var(--line)}input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,123,255,.18)}.sidebar{background:rgba(10,13,26,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-right:1px solid var(--line)}.brand svg{color:var(--accent2);filter:drop-shadow(0 0 10px rgba(79,195,255,.5))}.nav{border-radius:14px;position:relative;transition:background var(--fast),color var(--fast)}.nav:hover{background:rgba(255,255,255,.04);color:var(--text);transform:none}.nav.active{color:#fff;background:linear-gradient(90deg,rgba(139,123,255,.22),rgba(79,195,255,.06))}.nav.active:before{content:'';position:absolute;left:-20px;top:10px;bottom:10px;width:3px;border-radius:3px;background:linear-gradient(var(--accent),var(--accent2))}.badge{background:rgba(255,255,255,.04);border-color:var(--line);backdrop-filter:blur(8px)}.hero{border:1px solid rgba(148,163,255,.18);border-radius:28px;background:linear-gradient(135deg,rgba(139,123,255,.20),rgba(79,195,255,.07) 55%,rgba(22,27,45,.6)),var(--panel);backdrop-filter:blur(16px);box-shadow:0 30px 80px -40px rgba(0,0,0,.8);position:relative;overflow:hidden}.hero:after{content:'';position:absolute;right:-120px;top:-120px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(139,123,255,.35),transparent 70%);pointer-events:none}.hero h1{font-size:34px;letter-spacing:-1.2px;background:linear-gradient(90deg,#fff,#c9c2ff);-webkit-background-clip:text;background-clip:text;color:transparent}.herostats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 22px}.herostat{padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);min-width:110px}.herostat strong{display:block;font-size:22px;letter-spacing:-.5px}.herostat small{font-size:12px}#nowplaying{background:rgba(8,11,22,.55)!important;border-color:rgba(74,222,155,.35)!important;box-shadow:0 0 0 1px rgba(74,222,155,.12),0 20px 50px -25px rgba(74,222,155,.5);z-index:1}#nowplaying .dot{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(74,222,155,.6)}50%{box-shadow:0 0 0 6px rgba(74,222,155,0)}}.settingspage,.toolbar,.version,.log{background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}.settingspage{border-radius:24px}.version{border-radius:18px;transition:border-color var(--fast),transform var(--fast) var(--ease)}.version:hover{border-color:rgba(148,163,255,.25)}.info{background:rgba(79,195,255,.06);border-color:rgba(79,195,255,.18);color:#bcd3ea;border-radius:16px}.empty{border-radius:20px;border-color:rgba(148,163,255,.18);background:rgba(255,255,255,.015)}.toast{background:rgba(24,29,48,.92);backdrop-filter:blur(14px);border-color:var(--line);border-radius:16px;bottom:auto;top:22px;left:auto;right:22px;transform:none;max-width:min(420px,calc(100vw - 44px));animation:slidein var(--ui) var(--ease)}@keyframes slidein{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}/* Game cards: cover art first. */.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}.game{position:relative;border-radius:22px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);transition:transform var(--ui) var(--ease),border-color var(--ui),box-shadow var(--ui);animation:rise .45s var(--ease) both;animation-delay:calc(var(--i,0) * 35ms)}.game:hover{transform:translateY(-4px);border-color:rgba(148,163,255,.35);box-shadow:var(--glow)}.game.running{border-color:rgba(74,222,155,.6);box-shadow:0 0 0 1px rgba(74,222,155,.3),0 20px 50px -22px rgba(74,222,155,.55)}@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}.game .art{height:auto!important;aspect-ratio:1/1;padding:0!important;background:linear-gradient(135deg,#1d2140,#162a3e)!important}@supports not (aspect-ratio:1/1){.game .art{height:210px!important}}.game .art img{height:100%!important;object-fit:cover!important;background:transparent!important;transition:transform .6s var(--ease)}.game:hover .art img{transform:scale(1.05)}.game .art:after{display:none}.game .art:before{content:'';position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,rgba(7,10,20,.85));z-index:3;pointer-events:none}.pills{position:absolute;left:10px;top:10px;z-index:4;display:flex;gap:6px;flex-wrap:wrap}.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.2px;background:rgba(7,10,20,.7);color:#d6dbf5;border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px)}.pill.ok{color:var(--green);border-color:rgba(74,222,155,.35)}.pill.warn{color:var(--warn);border-color:rgba(245,196,81,.35)}.pill.live:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.6s ease-in-out infinite}.gamebody{padding:14px 16px 16px}.gamebody h3{font-size:16px!important;min-height:42px!important}.game .cardfooter{margin-top:12px}.game .cardfooter button{width:100%;justify-content:center}.game .cardfooter .muted{display:none}.id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.5px;display:inline-block;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.05)}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gamebody{padding:12px}.gamebody h3{font-size:14px!important}.herostat{min-width:0;flex:1}}@media(max-width:850px){#nowplaying{width:100%!important}}/* Manage saves */.gamehero{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(240px,320px);gap:22px;align-items:center;padding:20px;border-radius:26px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(139,123,255,.16),rgba(79,195,255,.05) 60%),var(--panel);backdrop-filter:blur(14px);margin:6px 0 18px}.gameart{width:120px;height:120px;border-radius:20px;object-fit:cover;background:linear-gradient(135deg,#1d2140,#162a3e);box-shadow:0 18px 40px -20px rgba(0,0,0,.9)}.gamehero h1{margin:4px 0 2px;font-size:28px;letter-spacing:-.8px}.pills.static{position:static;margin-top:10px}.closedcard{display:flex;align-items:center;gap:14px;margin:0;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:rgba(8,11,22,.5);cursor:pointer;transition:border-color var(--fast)}.closedcard:hover{border-color:rgba(148,163,255,.3)}.closedcard strong{display:block;color:var(--text);font-size:14px}.closedcard small{font-size:12px;line-height:1.4}.closedcard input{position:absolute;opacity:0;width:1px;height:1px}.switch{flex-shrink:0;width:46px;height:26px;border-radius:999px;background:rgba(255,255,255,.12);position:relative;transition:background var(--fast)}.switch:after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform var(--ui) var(--ease)}.closedcard input:checked+.switch{background:linear-gradient(135deg,var(--green),#2fbf86)}.closedcard input:checked+.switch:after{transform:translateX(20px)}.closedcard input:focus-visible+.switch{box-shadow:0 0 0 3px rgba(139,123,255,.35)}.tabs{display:flex;gap:6px;padding:6px;border-radius:999px;border:1px solid var(--line);background:rgba(8,11,22,.55);width:max-content;max-width:100%;overflow-x:auto;margin-bottom:18px}.tab{border:0;background:transparent;color:var(--muted);padding:9px 18px;white-space:nowrap}.tab:hover{background:rgba(255,255,255,.05);color:var(--text);transform:none}.tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:var(--glow)}.tabpanel{animation:rise .3s var(--ease) both}.panelintro h3{margin:0 0 4px;font-size:18px}.panelintro{margin:0 0 14px}.tabpanel .toolbar{margin-bottom:14px}.sharegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.sharecard{padding:20px;border-radius:22px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:10px}.sharehead{display:flex;gap:12px;align-items:center}.sharehead strong{display:block;font-size:16px}.sharehead small{font-size:12px}.shareicon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:20px;font-weight:700;background:rgba(139,123,255,.18);color:#c9c2ff}.shareicon.in{background:rgba(79,195,255,.16);color:#9fdcff}.steps{margin:4px 0;padding:0;list-style:none;counter-reset:step;display:grid;gap:8px}.steps li{counter-increment:step;display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#c8cfe8}.steps li:before{content:counter(step);flex-shrink:0;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:rgba(255,255,255,.07);color:var(--text)}.slotpicks{display:flex;flex-wrap:wrap;gap:8px}.slotpicks label{margin:0;display:inline-flex;gap:8px;align-items:center;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:12px;cursor:pointer}.slotpicks label:has(input:checked){border-color:rgba(139,123,255,.5);background:rgba(139,123,255,.12);color:#fff}.sharecard input[type=file]{padding:12px;border-style:dashed}.shareoptions summary{cursor:pointer;color:var(--muted);font-size:13px}.replacebox{margin-top:6px;padding:14px;border-radius:16px;border:1px solid rgba(255,122,138,.2);background:rgba(255,122,138,.05);display:grid;gap:8px}.replacebox label{margin:0}.usbactions{display:flex;gap:8px;flex-wrap:wrap}.syncbanner{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--panel);margin:-6px 0 16px}.syncbanner strong{display:block}.syncbanner small{display:block;line-height:1.4}.syncbanner.ok{border-color:rgba(74,222,155,.4)}.syncbanner.ok strong{color:var(--green)}.syncbanner.warn{border-color:rgba(245,196,81,.4)}.syncbanner.warn strong{color:var(--warn)}.syncbanner.info{border-color:rgba(79,195,255,.45)}.syncbanner.info strong{color:var(--accent2)}.syncbanner.danger{border-color:rgba(255,122,138,.5)}.syncbanner.danger strong{color:var(--red)}.linkrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}.linkrow strong{min-width:130px}.slotcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:16px}.slotcard{display:flex;gap:12px;align-items:center;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}.slotcard img{width:64px;height:36px;border-radius:8px;object-fit:cover;background:#1d2140;flex-shrink:0}.slotcard strong{display:block;font-size:13px;line-height:1.3}.slotcard small{display:block;font-size:11px;word-break:break-all}.slothead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:22px 0 10px}.slothead h3{margin:0}.viewtoggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}.viewtoggle button{padding:5px 12px;border-radius:999px;font-size:12px;background:transparent;border:0;color:var(--muted)}.viewtoggle button.on{background:var(--panel2,rgba(255,255,255,.08));color:var(--text)}.slotcards.compact{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px}.slotcards.compact .slotcard{padding:5px 10px;border-radius:10px;gap:10px}.slotcards.compact .slotcard img{width:36px;height:20px;border-radius:5px}.slotcards.compact .slotcard>div{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1}.slotcards.compact .slotcard strong{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slotcards.compact .slotcard small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;flex-shrink:1;margin-left:auto;opacity:.75}.slotmore{margin:-6px 0 16px}.labresults{display:grid;gap:4px;margin:10px 0;max-height:420px;overflow:auto}.labrow{display:flex;gap:10px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12px}.labrow code{font-size:11px;opacity:.8}.labrow .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.livecard{margin-bottom:6px;border-color:rgba(124,108,255,.45)}.batchline{margin:-8px 0 16px;font-size:13px;color:#c8cfe8}.cleanrows{display:grid;gap:8px}.cleanrow{display:flex;gap:12px;align-items:flex-start;margin:0;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer}.cleanrow:has(input:checked){border-color:rgba(139,123,255,.45);background:rgba(139,123,255,.08)}.cleanrow input{margin-top:3px}.cleanrow strong{display:block;color:var(--text)}.cleanrow small{display:block;line-height:1.4}.cleanrow .locsize{margin-left:auto}.cleanrow.risky:has(input:checked){border-color:rgba(255,122,138,.5);background:rgba(255,122,138,.07)}/* Storage */.storagehero{display:grid;gap:14px}.storagebig{font-size:34px;font-weight:750;letter-spacing:-1px;line-height:1}.stack{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06);gap:2px}.stack span{display:block;height:100%}.legend{display:inline-flex;align-items:center;gap:7px;margin:0 14px 6px 0;font-size:12px;color:#c8cfe8}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}.meter{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:6px}.meter span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:999px}.locgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}.loccard{display:flex;gap:14px;padding:16px;border-radius:20px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(12px)}.loccard.warn{border-color:rgba(245,196,81,.35)}.locicon{flex-shrink:0;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:20px}.locbody{min-width:0;flex:1}.loctop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.locsize{font-weight:700;color:var(--text);white-space:nowrap}.loccard small{display:block;margin-top:4px;line-height:1.45}.locpath{margin-top:8px}.locpath summary{cursor:pointer;font-size:12px;color:var(--accent2)}.locpath code{display:block;margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(8,11,22,.6);font-size:12px;word-break:break-all}.usbgroup{border:1px solid var(--line);border-radius:20px;background:var(--panel);padding:12px;display:grid;gap:8px}.usbgrouphead{display:flex;gap:12px;align-items:center}.usbgrouphead img{width:44px;height:44px;border-radius:12px;object-fit:cover;background:#1d2140}.usbgrouphead strong{display:block}.filerow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.03)}.filerow strong{display:block;font-size:13px}.filerow small{font-size:12px}@media(max-width:850px){.gamehero{grid-template-columns:88px minmax(0,1fr)}.gameart{width:88px;height:88px}.closedcard{grid-column:1/-1}.gamehero h1{font-size:22px}}@media(max-width:520px){.tabs{width:100%}.tab{padding:9px 13px;flex:1}.filerow{flex-direction:column;align-items:flex-start}}
+/* 0.34.30 · Save list and local history share a single top navigation. */
+:root {
+ --bg:#101820;--panel:#17252f;--panel2:#1c2d39;--line:#2a3b48;--muted:#a8bdcd;--text:#f3f8fc;
+ --accent:#99e1d3;--green:#6bdbc5;--red:#ffb0ae;--warm:#ffcd6d;--ink:#0a2022;
+ --lift:#20333f;--selected:#213440;--title:#f7fbff;
+}
+body.history-theme {
+ --bg:#0e1d20;--panel:#162c30;--panel2:#193338;--line:#2c4548;--lift:#203b3d;
+ --accent:#facb6a;--muted:#afc6cd;--selected:#203a3c;--ink:#271804;
+}
+html,body {background:var(--bg);color:var(--text);font:14px/1.48 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;min-height:100%;margin:0}
+body {background-image:none;min-height:100vh}
+body:before,body:after,.nav:before,.nav:after {display:none}
+.shell {display:block;width:100%;max-width:none;min-height:100vh;margin:0;padding:0}
+.main {max-width:1440px;margin:auto;min-width:0;width:100%;padding:24px clamp(22px,3.4vw,56px) 26px}
+.main>section {animation:none;min-width:0;max-width:100%}
+.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+button,select,input,textarea {font-family:inherit}
+button,.ghost,button.ghost {border:1px solid var(--line);border-radius:9px;color:var(--text);background:var(--panel2);font-weight:600;box-shadow:none;transition:background .14s,color .14s,border-color .14s;transform:none}
+button:hover:not(:disabled),button.ghost:hover:not(:disabled) {background:var(--lift);border-color:var(--muted);transform:none;box-shadow:none}
+button.primary,.primary {color:var(--ink);background:var(--accent);border-color:transparent;box-shadow:none}
+button.primary:hover:not(:disabled) {background:var(--accent);filter:brightness(1.08);border-color:transparent}
+button.danger {background:#472529;color:var(--red);border-color:#7a4347}
+button:disabled {opacity:.52;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+input:not([type=checkbox]),textarea,select {background-color:var(--panel2);border-color:var(--line);color:var(--text)}
+input::placeholder {color:var(--muted);opacity:1}
+.mast {position:sticky;top:0;z-index:25;border-bottom:1px solid var(--line);background:var(--bg)}
+.mast-inner {display:flex;align-items:center;max-width:1440px;margin:auto;min-height:62px;padding:0 clamp(22px,3.4vw,56px);gap:clamp(24px,3.6vw,58px)}
+.wordmark,.account,.main-nav,.console,.footline>div,.list-title,.list-title>div,.search-field,.filters,.list-tools,.list-actions,#nowplaying {display:flex;align-items:center}
+.wordmark {font-size:21px;font-weight:710;letter-spacing:-.85px;gap:9px;color:var(--title);line-height:1}
+.wordmark svg {color:var(--accent)}
+.main-nav {height:62px;gap:clamp(14px,2.15vw,32px)}
+.mast .nav,.mast .nav:hover:not(:disabled),.mast .nav.active {
+ width:auto;display:flex;align-items:center;justify-content:center;background:none;border:0;box-shadow:none;border-radius:4px;margin:0;
+ height:auto;padding:10px 0;font-size:14px;line-height:20px;letter-spacing:0;color:var(--muted);font-weight:510;white-space:nowrap
+}
+.mast .nav.active,.mast .nav.active:hover:not(:disabled) {color:var(--accent);font-weight:700}
+.mast .nav:hover:not(:disabled) {color:var(--title)}
+.mast .nav svg {display:none}
+.account {gap:16px;margin-left:auto;white-space:nowrap}
+.console,.caption,.footline,.row-policy,.row-location {color:var(--muted);font-size:13px;font-weight:450}
+.console {gap:8px;font-variant-numeric:tabular-nums}
+.console:before,.date-dot,.archive-status:before,.entry-dot {content:"";display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--green)}
+.console:not(.online):before {background:var(--muted)}
+#profilebar {position:relative;display:flex;align-items:center;gap:9px;margin:0;cursor:pointer}
+#profileName,.row-owner {font-size:12px;line-height:1.3;font-weight:450;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px}
+#profileName:after {content:" ▾"}
+#profileBadge {display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:14px;font-weight:750;background:var(--accent);color:var(--ink)}
+.row-title {flex:1;min-width:0;display:grid;gap:1px}
+.row-owner {max-width:100%}
+@media(min-width:761px) and (max-width:930px),(max-width:425px) {#profileName {display:none}}
+#profilebar:after {content:"▾";color:var(--muted);font-size:11px}
+@media(min-width:931px),(min-width:426px) and (max-width:760px) {#profilebar:after {display:none}}
+#detailArt.cover {font-size:25px}
+.list-title>.search-tools .search-field {flex:1}
+#profilebar:focus-within {outline:2px solid var(--accent);outline-offset:4px}
+#profileSelect {position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer;padding:0}
+#profileSelect option {background:var(--panel);color:var(--text)}
+#fwnote {background:transparent;color:#eacb8e;border:0;border-left:2px solid #d7ab56;border-radius:0;padding:2px 10px;letter-spacing:normal;font-size:12px;line-height:1.45;margin:0 0 17px!important}
+.list-title {gap:16px;justify-content:space-between;margin:0 0 14px}
+.list-title>div {gap:12px;min-width:0}
+.list-title h1 {color:var(--title);font-size:clamp(25px,2.1vw,32px);line-height:1.24;margin:0;letter-spacing:-.85px;font-weight:720;white-space:nowrap}
+.list-title>.search-tools,.list-actions {gap:8px}
+.search-field {position:relative;min-width:0;margin:0;width:clamp(196px,21vw,310px)}
+.search-field svg {position:absolute;left:12px;color:var(--muted);pointer-events:none}
+.search-field input[type=search] {font-size:14px;border-radius:10px;width:100%;min-width:0;height:38px;margin:0;background:var(--panel2);border:1px solid var(--line);padding:0 12px 0 38px;box-shadow:none}
+.search-field input[type=search]:focus {border-color:var(--accent)}
+button.quick {height:36px;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:0 13px;font-size:13px;line-height:1.2;white-space:nowrap;border-radius:8px}
+.search-tools button.quick {padding:0;height:38px;width:38px;color:var(--muted);background:transparent}
+.list-tools {margin:0 0 14px;gap:14px;flex-wrap:wrap;justify-content:space-between}
+.filters {gap:4px}
+.filters button,.filters button:hover:not(:disabled) {font-size:13px;color:var(--muted);padding:7px 13px;line-height:1.45;border:0;background:none;border-radius:7px;white-space:nowrap;font-weight:500}
+.filters button:hover:not(:disabled) {background:var(--panel);color:var(--title)}
+.filters button[aria-pressed=true],.filters button[aria-pressed=true]:hover:not(:disabled) {color:var(--accent);background:var(--panel2);font-weight:680}
+#lastLocal {margin:0 2px 0 auto}
+#nowplaying {gap:10px;margin:0 0 12px;flex-wrap:wrap;font-size:13px}
+#nowplaying img {object-fit:cover;border-radius:6px}
+#nowplayingNote {color:var(--muted)}
+#nowplaying strong:before {content:"Playing · ";color:var(--green)}
+#batchLine {margin:0 0 12px;color:var(--muted)}
+.footline {margin-top:17px;display:flex;align-items:center;border-top:1px solid var(--line);padding-top:15px;gap:20px;font-size:12px}
+.footline>div {gap:7px}
+.footline #cloudbadge {display:inline-block;border:0;background:transparent;font-size:inherit;font-weight:inherit;color:inherit;padding:3px 0}
+.footline #cloudbadge:hover {color:var(--accent)}
+#closeNote {margin-left:auto}
+#versionLabel {border-left:1px solid var(--line);padding-left:20px}
+.games-table {width:100%;table-layout:fixed;border-spacing:0;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.games-table th,.games-table td {border-bottom:1px solid var(--line);padding:7px 12px;text-align:left;vertical-align:middle}
+.games-table thead th {background:var(--panel);height:37px;color:var(--muted);font-size:13px;font-weight:500;border-top:1px solid var(--line)}
+.games-table th:nth-child(2) {width:10%}
+.games-table th:nth-child(3) {width:19%}
+.games-table th:nth-child(4),.games-table th:nth-child(5) {width:17%}
+.games-table th:nth-child(6) {width:36px}
+.games-table tbody tr {cursor:pointer;transition:background .13s;scroll-margin-top:78px}
+.games-table tbody th {font-weight:630;padding:0 12px}
+.games-table tbody tr:hover,.games-table tbody tr:focus-within {background:var(--selected)}
+.games-table .row-chevron {font-size:22px;line-height:1;color:var(--muted);text-align:right;padding-right:16px}
+.open-game,.open-game:hover:not(:disabled) {display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:48px;min-width:0;padding:6px 0;gap:12px;background:none;border:0;border-radius:0;text-align:left;color:var(--title);font:inherit}
+.row-name,.entry-name strong,.entry-name small {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.row-flag {color:var(--green);font-size:11px;font-weight:600}
+.cover {position:relative;isolation:isolate;display:inline-grid;place-items:center;flex:none;overflow:hidden;width:34px;height:34px;border-radius:6px;
+ background:linear-gradient(145deg,hsl(var(--hue) 41% 24%),hsl(calc(var(--hue) + 29) 35% 14%));color:hsl(var(--hue) 68% 83%);font-weight:720;font-size:13px;line-height:1}
+.cover img {position:absolute;inset:0;height:100%;width:100%;object-fit:cover;opacity:0}
+.cover img.loaded {opacity:1}
+.row-date {white-space:nowrap}
+.row-date .date-dot {margin-right:9px;vertical-align:2px}
+.row-date.missing {color:var(--warm)}
+.row-date.missing .date-dot {background:transparent;border:1px solid var(--muted)}
+.row-policy,.row-location {font-size:13px}
+.history-layout {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(306px,1fr);gap:clamp(22px,3vw,52px);align-items:start}
+#historyList {min-width:0}
+#historyList:has(>.empty) {grid-column:1/-1}
+.day-heading {display:flex;align-items:center;gap:13px;color:var(--muted);font-size:14px;font-weight:530;letter-spacing:0;margin:21px 0 7px}
+.day-heading:first-child {margin-top:11px}
+.day-heading:after {content:"";height:1px;flex:1;background:var(--line)}
+.history-row,.history-row:hover:not(:disabled) {background:none;display:grid;align-items:center;grid-template-columns:76px 14px 44px minmax(0,1fr) auto;gap:12px;width:100%;padding:10px 9px;text-align:left;border:0;border-radius:10px;margin:0 0 2px;font-size:14px;font-weight:500;color:var(--text)}
+.history-row:hover:not(:disabled) {background:var(--panel)}
+.history-row[aria-pressed=true],.history-row[aria-pressed=true]:hover:not(:disabled) {background:var(--selected)}
+.history-row .cover {width:44px;height:44px;border-radius:8px;font-size:15px}
+.entry-dot {background:var(--muted)}
+.history-row[aria-pressed=true] .entry-dot {background:var(--accent);box-shadow:0 0 0 4px #ffbd5740}
+.entry-name {display:grid;min-width:0;gap:2px}
+.entry-name strong {color:var(--title);font-size:15px;font-weight:640}
+.entry-name small,.entry-time,.entry-size {color:var(--muted);font-weight:450;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#historyDetail {position:sticky;top:82px;min-width:0;padding:17px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#historyDetail:has(.history-actions:not(.hidden)) {position:static}
+.banner-cover {width:100%;height:auto;aspect-ratio:2.48;display:grid;font-size:34px;letter-spacing:-1px;border-radius:10px;overflow:hidden}
+.banner-cover:before,.banner-cover:after {content:"";position:absolute;border-radius:50%;height:165%;aspect-ratio:1;top:-75%;left:-18%;border:28px solid #ffffff07;outline:1px solid #ffffff10;z-index:-1}
+.banner-cover:after {top:auto;left:auto;bottom:-75%;right:-16%}
+.banner-cover img {object-position:50% 38%}
+#historyDetail h2 {font-size:20px;line-height:1.25;margin:17px 0 12px;color:var(--title);letter-spacing:-.45px;overflow-wrap:anywhere}
+.archive-status {color:var(--green);font-size:13px;display:flex;align-items:center;gap:9px;justify-content:space-between}
+.archive-meta {display:grid;grid-template-columns:1fr auto;align-items:stretch;font-size:13px;margin:10px 0 16px}
+.archive-meta dd,.archive-meta dt {border-bottom:1px solid var(--line);padding:10px 0;margin:0}
+.archive-meta dt {color:var(--muted)}
+.archive-meta dd {font-weight:620;text-align:right}
+.history-more {display:block;width:100%;min-height:39px;font-size:14px}
+.history-actions {display:grid;grid-template-columns:1fr 1fr;margin-top:12px;gap:7px}
+.history-actions button {padding:9px;font-size:13px}
+.history-actions small {grid-column:1/-1}
+#historyNote {color:var(--warm)}
+#gamePolicy {margin:0 0 12px;color:var(--muted)}
+#editGameLabel {margin:0 0 10px}
+.main .gamehero,.main .settingspage,.main .tabs,.main .closedcard,.main .slotcard,.main .version,.main .sharepanel,.main .uploadcard,.modal {background:var(--panel);border-color:var(--line);box-shadow:none;border-radius:12px}
+.main .gamehero:before,.main .gamehero:after {display:none}
+.main .tab.active,.main .viewtoggle .active {background:var(--lift);color:var(--accent);box-shadow:none}
+.main .subtitle,.main .muted,.main .sectionhead p,.main .closedcard small,.main .sectionhead .subtitle {color:var(--muted)}
+.main .sectionhead h2 {font-size:26px;font-weight:710;letter-spacing:-.6px}
+.main .eyebrow,.main .back {color:var(--accent)}
+.main input[type=checkbox]:checked+.switch {background:var(--accent)}
+.main .settingspage {max-width:none}
+#activity .log {background:var(--panel)}
+@media(max-width:980px) {
+ #lastLocal {display:none}
+ .main,.mast-inner {padding-inline:20px}
+ .mast-inner {gap:24px}
+ .main-nav {gap:16px}
+ .account {gap:10px}
+ .history-row {grid-template-columns:63px 10px 40px minmax(0,1fr) auto;gap:8px}
+ .history-row .cover {width:40px;height:40px}
+ .games-table th:nth-child(2) {width:8%}
+ .games-table th:nth-child(3) {width:18%}
+ .games-table th:nth-child(4) {width:15%}
+ .games-table th,.games-table td,.games-table tbody th {padding-inline:8px}
+ .mast .nav {font-size:13px}
+}
+@media(max-width:760px) {
+ .shell {padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ .mast {position:static}
+ .mast-inner {min-height:54px;gap:12px}
+ .main {padding:17px 16px 8px}
+ .main-nav {position:fixed;bottom:0;left:0;right:0;padding:4px 5px calc(5px + env(safe-area-inset-bottom));z-index:45;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--bg);border-top:1px solid var(--line);height:auto;box-shadow:0 -5px 16px #0002}
+ .mast .nav,.mast .nav.active,.mast .nav:hover:not(:disabled) {flex-direction:column;gap:3px;align-items:center;justify-content:center;font-size:11px;line-height:1.25;min-height:50px;padding:4px 1px}
+ .mast .nav svg {display:block;width:20px;height:20px}
+ .games-table th:nth-child(4),.games-table td:nth-child(4) {display:none}
+ .games-table th:nth-child(3) {width:23%}
+ .games-table th:nth-child(5) {width:20%}
+ .games-table th:nth-child(2) {width:10%}
+ .history-layout {grid-template-columns:1fr;gap:14px}
+ #historyDetail {position:static;scroll-margin:16px 0 82px}
+ .history-row {padding:9px;gap:10px;grid-template-columns:66px 12px 42px minmax(0,1fr) auto}
+ .history-row .cover {width:42px;height:42px}
+ .footline {gap:10px;flex-wrap:wrap}
+ #versionLabel {padding:0;border:0}
+ .toast,#toast {bottom:calc(76px + env(safe-area-inset-bottom));z-index:80}
+ body>.info[style*="fixed"] {bottom:calc(76px + env(safe-area-inset-bottom))!important}
+ .main .tabs {flex-wrap:wrap;width:100%;overflow:auto}
+ .main .gamehero {gap:12px}
+ .main .closedcard {min-width:0}
+ #receivePanel input {max-width:100%}
+}
+@media(max-width:600px) {
+ .main {padding:15px 13px 12px}
+ .mast-inner {padding:0 15px}
+ .wordmark {font-size:19px}
+ .console {font-size:12px}
+ .list-title {display:grid;gap:12px;margin-bottom:10px}
+ .list-title .search-tools,.search-field {width:100%}
+ .search-field input[type=search] {font-size:16px;height:40px}
+ .search-tools button.quick {width:41px;height:40px;flex-shrink:0}
+ .list-title h1 {font-size:25px}
+ .list-tools {gap:8px;margin-bottom:10px}
+ .filters {width:100%;gap:2px}
+ .filters button,.filters button:hover:not(:disabled) {padding:9px 10px;font-size:12px;flex:1 1 auto;min-height:38px}
+ .list-actions {width:100%}
+ .list-actions button.quick,#sync {height:38px;flex:1;justify-content:center}
+ .games-table th:nth-child(5),.games-table td:nth-child(5) {display:none}
+ .games-table th:nth-child(2) {width:41px}
+ .games-table th:nth-child(3) {width:96px}
+ .games-table th:nth-child(6) {width:15px}
+ .games-table .row-chevron {padding:0;text-align:center;font-size:18px}
+ .games-table th,.games-table td,.games-table tbody th {padding-inline:3px}
+ .games-table th:first-child {padding-left:4px}
+ .games-table thead th {font-size:11px;height:32px}
+ .games-table tbody {font-size:13px}
+ .open-game,.open-game:hover:not(:disabled) {min-height:55px;gap:8px}
+ .row-name {white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;overflow-wrap:anywhere}
+ .row-flag {display:none}
+ .cover {width:32px;height:32px;font-size:11px}
+ .row-date {font-size:12px}
+ .row-date .date-dot {width:6px;height:6px;margin-right:5px;vertical-align:1px}
+ .footline {font-size:12px;gap:4px;padding:10px 0;align-items:flex-start;flex-direction:column}
+ #closeNote {margin:0}
+ .history-row {padding:8px 5px;grid-template-columns:57px 7px 33px minmax(0,1fr) auto;gap:7px}
+ .history-row .cover {width:33px;height:33px}
+ .entry-name strong {font-size:13px}
+ .entry-name small,.entry-time,.entry-size {font-size:11px}
+ #historyDetail {padding:13px}
+ #fwnote {font-size:11px;margin-bottom:12px!important}
+ .main .sectionhead {flex-wrap:wrap}
+ .main .sectionhead h2 {font-size:23px}
+}
+@media(max-width:380px) {
+ .games-table th:nth-child(2),.games-table td:nth-child(2) {display:none}
+ .history-row {grid-template-columns:57px 7px 33px minmax(0,1fr)}
+ .entry-size {display:none}
+}
+@media(prefers-reduced-motion:reduce) {*,*:before,*:after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg"><symbol id="cloud" viewBox="0 0 24 24"><path d="M6 18a4.5 4.5 0 0 1-1-8.9A7 7 0 0 1 18.7 8 5 5 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 18V9m-3 3 3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="games" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 11h6m-3-3v6m7-3h.01M5 2h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol><symbol id="settings-icon" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="7" r="3" fill="#191922" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="17" r="3" fill="#191922" stroke="currentColor" stroke-width="1.7"/></symbol><symbol id="drive-icon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M5 13 7.5 5h9L19 13"/><path d="M7 16.5h.01M11 16.5h.01"/></g></symbol><symbol id="activity-icon" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
-<div id="busybar" class="busybar hidden"></div><div class="shell"><aside class="sidebar"><div class="brand"><svg width="28" height="28"><use href="#cloud"/></svg><span>PSCloud</span></div><button class="nav active" data-view="library"><svg><use href="#games"/></svg><span>My games</span></button><button class="nav" data-view="uploads"><svg><use href="#cloud"/></svg><span>Uploads</span></button><button class="nav" data-view="storage"><svg><use href="#drive-icon"/></svg><span>Storage</span></button><button class="nav" data-view="settings"><svg><use href="#settings-icon"/></svg><span>Cloud settings</span></button><button class="nav" data-view="activity"><svg><use href="#activity-icon"/></svg><span>Activity</span></button><div class="sidebarfooter"><span class="dot"></span>Running on your PS5<br><span style="margin-left:14px">v__VERSION__ · FW 11.40</span></div></aside>
-<main class="main"><header class="topbar"><span class="eyebrow">Your save library</span><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><label id="profilebar" class="hidden muted" style="display:flex;gap:8px;align-items:center;margin:0">Profile <select id="profileSelect" aria-label="PS5 profile" style="width:auto;min-width:130px"></select></label><button id="cloudbadge" class="badge">Connect Nextcloud</button></div></header><div id="updateBanner" class="syncbanner info hidden" style="margin:10px 0"><div><strong id="updateBannerTitle"></strong><small id="updateBannerText"></small></div><div class="usbactions"><button id="updateBannerOpen" class="primary" type="button">Update</button></div></div><div id="fwnote" class="hidden info" role="note" style="margin:10px 0"></div><div id="busynote" class="hidden" role="status" style="margin:10px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--accent);background:var(--panel);color:var(--text)"></div>
-<section id="library"><div class="hero"><div style="position:relative;z-index:1"><div id="greeting" class="eyebrow" style="color:#c9c2ff">Welcome</div><h1 id="heroTitle">Your saves, safe and ready.</h1><div class="herostats"><div class="herostat"><strong id="statGames">–</strong><small>games with saves</small></div><div class="herostat"><strong id="statQueue">–</strong><small>waiting to upload</small></div><div class="herostat"><strong id="statCloud">–</strong><small>cloud</small></div></div><div class="usbactions"><button id="sync" class="primary">Upload queued backups ↗</button><button id="backupAll" class="ghost">Back up all games</button></div><p id="batchLine" class="batchline hidden" role="status" style="margin:12px 0 0"></p></div><div class="herocircle" id="herocloud"><svg><use href="#cloud"/></svg></div><div id="nowplaying" class="hidden" role="status" style="width:220px;flex-shrink:0;border:1px solid #bba5ff30;border-radius:20px;background:#a895ff0a;padding:14px;text-align:center"><div class="eyebrow" style="color:#bfaaff;margin-bottom:10px"><span class="dot"></span>Now playing</div><img id="nowplayingIcon" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:16px;background:#13131b;display:block;margin:0 auto 10px"><strong id="nowplayingName" style="display:block"></strong><small id="nowplayingNote" class="muted"></small></div></div><div class="sectionhead"><div><h2>My games</h2><p id="libraryfor">Choose a game to back up or share its saves.</p></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="gameSearch" type="search" placeholder="Search games" aria-label="Search games" style="min-width:180px"><button id="refreshGames" class="ghost">Refresh ↻</button></div></div><div id="receivePanel" class="settingspage" style="margin:0 0 24px"><h3 style="margin-top:0">Receive a shared save</h3><p class="subtitle">Got a save from another PS5 or a save site? Choose a PSCloud ZIP, any decrypted PS5 save ZIP, or a save folder (one that holds <code>sce_sys/param.sfo</code>), or drop it here. It works even if you never played that game on this console, and the save is set up for your account. Nothing changes until you choose to write it.</p><div id="recvDrop" style="border:1px dashed var(--muted);border-radius:14px;padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><input id="recvFile" type="file" accept=".zip,application/zip" aria-label="Save ZIP"><button id="recvFolderPick" class="ghost" type="button">Choose a save folder</button><input id="recvFolder" type="file" webkitdirectory multiple class="hidden" aria-label="Save folder"><label style="display:flex;gap:8px;align-items:center;margin:0">Profile <select id="recvUser" aria-label="Profile that receives the save"><option value="">Choose a ZIP first</option></select></label></div><div id="recvSummary" class="hidden" style="margin-top:12px"></div><div id="recvSteps" class="info hidden" role="status" aria-live="polite"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="recvFix" class="primary hidden">Check again</button><button id="recvCancel" class="ghost hidden">Cancel</button></div></div><div id="gamegrid" class="grid"></div><div class="info">Unchanged saves are skipped. Close a game before backing it up or restoring it; with "Back up when I close a game" on, PSCloud does it for you.</div></section>
+<div id="busybar" class="busybar hidden"></div>
+<div class="shell">
+<header class="mast">
+ <div class="mast-inner">
+  <div class="wordmark"><svg width="27" height="27" aria-hidden="true"><use href="#cloud"/></svg>PSCloud</div>
+  <nav class="main-nav" aria-label="Dashboard">
+   <button class="nav active" data-view="library" aria-current="page"><svg aria-hidden="true"><use href="#games"/></svg>My games</button>
+   <button class="nav" data-view="uploads"><svg aria-hidden="true"><use href="#cloud"/></svg>Backups</button>
+   <button class="nav" data-view="storage"><svg aria-hidden="true"><use href="#drive-icon"/></svg>Storage</button>
+   <button class="nav" data-view="activity"><svg aria-hidden="true"><use href="#activity-icon"/></svg>Activity</button>
+   <button class="nav" data-view="settings"><svg aria-hidden="true"><use href="#settings-icon"/></svg>Settings</button>
+  </nav>
+  <div class="account">
+   <span class="console" id="consoleInfo">PS5</span>
+   <label id="profilebar" class="hidden"><span id="profileName"></span><span id="profileBadge" aria-hidden="true"></span><select id="profileSelect" aria-label="PS5 profile"></select></label>
+  </div>
+ </div>
+</header>
+<main class="main">
+<div id="updateBanner" class="syncbanner info hidden" style="margin:10px 0"><div><strong id="updateBannerTitle"></strong><small id="updateBannerText"></small></div><div class="usbactions"><button id="updateBannerOpen" class="primary" type="button">Update</button></div></div><div id="fwnote" class="hidden info" role="note" style="margin:10px 0"></div><div id="busynote" class="hidden" role="status" style="margin:10px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--accent);background:var(--panel);color:var(--text)"></div>
+<section id="library">
+ <div class="list-title">
+  <div><h1>My games</h1><span id="statGames" class="caption" aria-live="polite"></span></div>
+  <div class="search-tools">
+ <label class="search-field"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/></svg><input id="gameSearch" type="search" placeholder="Find a game" aria-label="Search games" autocomplete="off"></label>
+ <button id="refreshGames" class="quick" aria-label="Refresh search games" title="Refresh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6"/></svg></button>
+</div>
+ </div>
+ <div class="list-tools">
+  <div class="filters" role="group" aria-label="Filter games">
+   <button data-filter="all" aria-pressed="true">All games</button>
+   <button data-filter="none" aria-pressed="false">No backup</button>
+   <button data-filter="saves" aria-pressed="false" title="Save data without an installed game">Saves only</button>
+  </div>
+  <span id="lastLocal" class="caption"></span>
+  <div class="list-actions">
+   <button id="receiveOpen" class="quick" aria-controls="receivePanel" aria-expanded="false">Receive save</button>
+   <button id="backupAll" class="quick primary">Back up all</button>
+  </div>
+ </div>
+ <div id="nowplaying" class="hidden" role="status">
+  <img id="nowplayingIcon" width="28" height="28" alt=""><strong id="nowplayingName"></strong><span id="nowplayingNote"></span>
+ </div>
+ <p id="batchLine" class="batchline hidden" role="status"></p>
+ <div id="receivePanel" class="settingspage hidden" style="margin:0 0 16px"><h3 style="margin-top:0">Receive a shared save</h3><p class="subtitle">Got a save from another PS5 or a save site? Choose a PSCloud ZIP, any decrypted PS5 save ZIP, or a save folder (one that holds <code>sce_sys/param.sfo</code>), or drop it here. It works even if you never played that game on this console, and the save is set up for your account. Nothing changes until you choose to write it.</p><div id="recvDrop" style="border:1px dashed var(--muted);border-radius:14px;padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><input id="recvFile" type="file" accept=".zip,application/zip" aria-label="Save ZIP"><button id="recvFolderPick" class="ghost" type="button">Choose a save folder</button><input id="recvFolder" type="file" webkitdirectory multiple class="hidden" aria-label="Save folder"><label style="display:flex;gap:8px;align-items:center;margin:0">Profile <select id="recvUser" aria-label="Profile that receives the save"><option value="">Choose a ZIP first</option></select></label></div><div id="recvSummary" class="hidden" style="margin-top:12px"></div><div id="recvSteps" class="info hidden" role="status" aria-live="polite"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="recvFix" class="primary hidden">Check again</button><button id="recvCancel" class="ghost hidden">Cancel</button></div></div><div id="gamegrid">
+  <table class="games-table" aria-label="Games and their latest local backups">
+   <thead><tr><th scope="col">Game</th><th scope="col">Slots</th><th scope="col">Last backup</th><th scope="col">Location</th><th scope="col">On close</th><th scope="col"><span class="sr">Open</span></th></tr></thead>
+   <tbody id="gameRows"></tbody>
+  </table>
+  <div id="libraryEmpty" class="empty hidden" role="status"></div>
+ </div>
+</section>
+<section id="uploads" class="hidden">
+ <div class="list-title">
+  <div><h1>Backup history</h1><span id="queuecount" class="caption" aria-live="polite"></span></div>
+  <div class="search-tools">
+ <label class="search-field"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/></svg><input id="historySearch" type="search" placeholder="Find a game" aria-label="Search backups" autocomplete="off"></label>
+ <button id="refreshQueue" class="quick" aria-label="Refresh search backups" title="Refresh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 7M20 4v6h-6"/></svg></button>
+</div>
+ </div>
+ <div class="list-tools">
+  <div class="filters" role="group" aria-label="Filter backups">
+   <button data-history="all" aria-pressed="true">All backups</button>
+   <button data-history="local" aria-pressed="false">This PS5 only</button>
+   <button data-history="sent" aria-pressed="false">Uploaded</button>
+  </div>
+  <button id="sync" class="quick primary" data-upload="true" disabled>Upload all</button>
+ </div>
+ <p id="historyNote" class="caption hidden" role="status"></p>
+ <div class="history-layout">
+  <div id="historyList"></div>
+  <aside id="historyDetail" aria-label="Selected backup" class="hidden"></aside>
+ </div>
+</section>
 <section id="detail" class="hidden"><button id="back" class="ghost back">← My games</button><div class="savehead"><div><div id="gameid" class="eyebrow"></div><h1 id="gamename"></h1><div id="gameuser" class="subtitle"></div></div><button id="refreshBackups" class="ghost">Refresh versions ↻</button></div><div class="toolbar"><select id="slots" aria-label="Save slot"></select><label><input id="closed" type="checkbox"> I have fully closed this game</label><button id="backup" class="primary" style="margin-left:auto">Back up now ↑</button></div><div class="sectionhead"><div><h2>Cloud versions</h2><p>Each version includes a verified archive checksum.</p></div><span id="versioncount" class="badge">0 versions</span></div><div id="versions" class="versions"></div><div class="info">Backups include every save slot of this game. Restoring always keeps a rollback copy of your current save. After restoring, start the game to check your progress.</div></section>
-<section id="uploads" class="hidden"></section><section id="storage" class="hidden"><div class="sectionhead"><div><h2>Storage</h2><p>What PSCloud keeps on this PS5, and your USB drive.</p></div><button id="storageRefresh" class="ghost">Refresh ↻</button></div>
+<section id="storage" class="hidden"><div class="sectionhead"><div><h2>Storage</h2><p>What PSCloud keeps on this PS5, and your USB drive.</p></div><button id="storageRefresh" class="ghost">Refresh ↻</button></div>
 <div class="settingspage storagehero" style="max-width:none;margin-bottom:18px"><div><div class="eyebrow">PSCloud is using</div><div id="storageUsed" class="storagebig">–</div><p id="storageFree" class="subtitle"></p><p id="storageCloud" class="subtitle"></p></div><div id="storageStack" class="stack"></div><div id="storageLegend"></div></div>
 <div id="cleanupCard" class="settingspage" style="max-width:none;margin-bottom:18px"><div class="sharehead" style="margin-bottom:12px"><span class="shareicon">✦</span><div><strong>Free up space</strong><small>Choose what to remove. Sizes are shown before anything is deleted.</small></div></div><div id="cleanupRows" class="cleanrows"></div><div class="usbactions" style="margin-top:14px;align-items:center"><button id="cleanupRun" class="primary">Free up space</button><span id="cleanupNote" class="subtitle"></span></div></div><div id="storagePlaces" class="locgrid" style="margin-bottom:26px"></div>
 <div class="settingspage" style="max-width:none"><div class="sharehead" style="margin-bottom:10px"><span class="shareicon in">⇄</span><div><strong>USB drive</strong><small>Copy your saves to an exFAT USB drive, or receive a shared save from it. PSCloud only writes inside the drive's PSCloud folder and checks every copy.</small></div></div>
@@ -16,6 +327,11 @@
 <div id="usbReady" class="hidden"><div class="usbactions" style="align-items:center;margin:8px 0"><select id="usbDrive" aria-label="USB drive" style="width:auto;min-width:220px"></select><button id="usbCopyAll" class="primary">Copy all saves to USB</button></div><p class="subtitle" style="margin:0 0 10px">Copies every backup and shared save on this PS5, for every game. Saves already on the drive are skipped.</p><div id="usbCapacity" style="max-width:420px;margin-bottom:16px"></div><div id="usbFiles" class="versions"></div></div>
 <button id="usbRefresh" class="ghost" style="margin-top:12px">Refresh ↻</button></div></section><section id="settings" class="hidden"><div class="sectionhead"><div><h2>Your cloud. Your choices.</h2><p>Connection and preferences are saved on this PS5.</p></div></div><form id="cloudform" class="settingspage"><h3>Cloud connection</h3><p id="connectionStatus" class="subtitle">Checking connection…</p><label for="cloudProvider">Cloud provider</label><select id="cloudProvider"></select><ol id="providerSteps" class="subtitle providersteps"></ol><label for="url">WebDAV backup folder URL</label><input id="url" name="url" type="url" placeholder="https://app.koofr.net/dav/Koofr/PS5Backups" required><p class="subtitle">Any HTTPS WebDAV service works. If the last folder in the address does not exist yet, Connect creates it.</p><label for="username" id="usernameLabel">Cloud username / email</label><input id="username" name="username" autocomplete="username" required><label for="password">Application-specific password</label><input id="password" name="password" type="password" autocomplete="off" placeholder="Leave blank to keep the saved password"><p class="subtitle">Generate a PSCloud app password in your provider's security settings. The saved password is never returned to this page. Changing account or URL requires a new password.</p><div class="row" style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap"><button class="primary" type="submit">Connect & save →</button><button id="testCloud" type="button">Test saved connection</button></div><div class="info">Cloud transfers use verified HTTPS. The dashboard uses HTTP on your local network: use a trusted private network and never expose port 8082 to the internet.</div></form><div class="settingspage" style="margin-top:24px"><h3>Start PSCloud with your console</h3><p class="subtitle">PSCloud runs while its payload is loaded. To have it start by itself after every boot, add it to your autoloader:</p><ol class="steps" style="margin:10px 0"><li>Copy <b>pscloud-dashboard.elf</b> from the PSCloud release to your PC or phone.</li><li>In <b>ProsperoMgr</b>: open <b>Payloads</b> and upload the ELF.</li><li>Open <b>Settings → Autoloader</b>, add PSCloud to the sequence, turn the autoloader on, and save.</li></ol><p class="subtitle">Other autoloaders work the same way: point them at the PSCloud ELF. Your settings live in /data/pscloud, so they are kept across restarts. If the PS5 goes into rest mode, Activity shows how long PSCloud was paused, and a nightly backup missed during rest runs when the console is back on.</p></div><div class="settingspage" style="margin-top:24px"><h3>Encrypt backups in the cloud <span id="encState" class="pill" style="vertical-align:middle;margin-left:6px">Off</span></h3><p class="subtitle">New uploads are locked with your password (AES-256) before they leave this PS5, so your cloud provider cannot read them. Backups on this PS5 and on USB stay as they are.</p><div class="info" style="margin:10px 0">Keep this password safe. Without it, encrypted cloud backups cannot be restored by anyone. To sync, use the same password on your other PS5.</div><div class="usbactions" style="align-items:center"><input id="encPassword" type="password" autocomplete="new-password" placeholder="Password (8+ characters)" style="width:auto;min-width:220px"><input id="encAgain" type="password" autocomplete="new-password" placeholder="Type it again" style="width:auto;min-width:220px"><button id="encSave" class="primary">Turn on</button><button id="encOff" class="ghost danger hidden">Turn off</button></div></div><div class="settingspage" style="margin-top:24px"><h3>Cloud space</h3><p id="cloudSpace" class="subtitle">Connect your cloud to see how much space is used.</p><div id="cloudMeter" style="max-width:420px"></div><label style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Keep in the cloud <select id="cloudKeep" style="width:auto"><option value="0">All versions</option><option value="3">Newest 3 per save</option><option value="5">Newest 5 per save</option><option value="10">Newest 10 per save</option><option value="20">Newest 20 per save</option></select></label><p class="subtitle">Older versions are removed from your cloud after each upload. Backups on this PS5 are not affected.</p><label style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">After each upload <select id="uploadCheck" style="width:auto"><option value="0">Check the size (fast)</option><option value="1">Download it again and compare (slow)</option></select></label><p class="subtitle">Uploads are sent over an encrypted connection that detects damage, and PSCloud checks the stored size before it marks the backup as saved. Downloading it again also compares every byte, but it uses twice the data and keeps the PS5 busy twice as long.</p></div><div id="updates" class="settingspage" style="margin-top:24px"><h3>Updates</h3><p class="subtitle">PSCloud asks GitHub for its newest published release. Nothing is downloaded or installed until you choose to.</p><p id="updateStatus" class="subtitle" role="status">Not checked yet.</p><div id="updateNotesBox" class="hidden"><strong>What's new</strong><pre id="updateNotes" style="white-space:pre-wrap;max-height:260px;overflow:auto;font:inherit;margin:6px 0 12px"></pre></div><div class="usbactions" style="align-items:center"><button id="updateCheck" class="ghost" type="button">Check for updates</button><button id="updateDownload" class="primary hidden" type="button">Download</button><button id="updateInstall" class="primary hidden" type="button">Install now</button><a id="updateFile" class="hidden" href="/api/update/file" download="pscloud-dashboard.elf">Save to PC</a><a id="updatePage" class="hidden" href="https://github.com/bc160201983/ps5-cloud-save/releases" target="_blank" rel="noopener">Release page</a></div><label class="closedcard" style="margin-top:14px;cursor:pointer"><div><strong>Check for updates once a day</strong><small>When a new version is published, the PS5 shows a notification and this page shows a banner.</small></div><input id="updateAuto" type="checkbox"><span class="switch"></span></label><p class="subtitle">Install now sends the new version to the ELF loader on this PS5 (port 9021), and it takes over from this one. Each download is also kept as /data/pscloud/pscloud-dashboard.elf, so an autoloader that starts PSCloud from that file starts the new version too. If your autoloader uses another copy, replace it, or point the autoloader at that file.</p></div><div class="settingspage" style="margin-top:24px"><h3>Other PS5s on your network</h3><p class="subtitle">Sync directly with another PS5 at home, no cloud needed. Both consoles need PSCloud running. PSCloud shares only its own backups with the other console.</p><div id="peerRows" class="versions" style="margin:10px 0"></div><div class="usbactions" style="align-items:center"><button id="peerFind" class="primary">Find on my network</button><input id="peerAddress" placeholder="or type its IP, e.g. 192.168.0.198" style="width:auto;min-width:240px"><button id="peerAdd" class="ghost">Add</button></div><div id="peerFound" class="versions" style="margin-top:10px"></div><label class="closedcard" style="margin-top:14px;cursor:pointer"><div><strong>Allow my other PS5 to update saves on this PS5</strong><small>When you press Send to my other PS5 on your other console, the save is checked here and replaces the save on this PS5 right away (when the game is closed). A rollback copy is always kept. Off: it waits here until you choose Replace my save.</small></div><input id="remoteAllow" type="checkbox"><span class="switch"></span></label></div><div class="settingspage" style="margin-top:24px"><h3>Link with your other PS5</h3><p class="subtitle">Pick which profile on your other PS5 is you, so this PS5 can tell when it has newer progress. The other PS5 can be on your network (above) or use the same cloud account.</p><div id="linkRows"><div class="subtitle">Connect your cloud first.</div></div><button id="linkRefresh" class="ghost" style="margin-top:8px">Refresh ↻</button></div><form id="preferencesform" class="settingspage" style="margin-top:24px"><h3>Backup settings</h3><div class="eyebrow" style="margin:22px 0 6px">Automatic</div><label><input id="gameCloseBackup" type="checkbox"> Back up when I close a game</label><p class="subtitle">About 30 seconds after you close a game with new progress, PSCloud backs it up and shows a notification on your PS5. PSCloud must be running on the PS5; this page can be closed.</p><label style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Back up all games every night at <select id="scheduleHour" style="width:auto"><option value="-1">Off</option></select></label><p class="subtitle">Backs up every game of every profile once a day at this time (console clock), skipping games that are running or switched off for this. Unchanged saves are skipped. The PS5 must be on with PSCloud running.</p><label><input id="autoUpload" type="checkbox"> Upload new backups to the cloud</label><p class="subtitle">On: new backups go straight to your cloud. Off: they wait on the Uploads page until you upload them.</p><div class="eyebrow" style="margin:22px 0 6px">Storage</div><div id="prefOther"></div><div class="info">Always on: unchanged saves are skipped, every upload is checked after it is sent, and your current save is copied before any restore so it can be put back.</div><button class="primary" style="margin-top:20px">Save settings</button></form></section>
 <section id="activity" class="hidden"><div class="sectionhead"><div><h2>Activity</h2><p>Recent console log · timestamps use the console clock.</p></div><button id="refreshLog" class="ghost">Refresh ↻</button></div><div class="toolbar"><select id="activityFilter" aria-label="Activity filter"><option value="all">All activity</option><option value="EVENT">Actions & results</option><option value="problem">Warnings & errors</option></select><input id="activitySearch" type="search" placeholder="Search activity" aria-label="Search activity" style="width:auto;flex:1"><button id="downloadLog">Download recent log</button><span id="activityStatus" class="muted" role="status"></span></div><div id="activityRows" class="versions"></div><details style="margin-top:20px"><summary class="muted">Technical log</summary><pre id="log" class="log">Loading…</pre></details><div class="info">This view reads the latest 8 KiB of the console log, not permanent cloud history. Download the recent log before troubleshooting a failed operation. Do not share logs publicly without checking them.</div></section>
+<footer class="footline">
+ <div><svg width="16" height="16" aria-hidden="true"><use href="#drive-icon"/></svg><button type="button" id="cloudbadge">Cloud settings</button></div>
+ <span id="closeNote"></span>
+ <span id="versionLabel">PSCloud v__VERSION__</span>
+</footer>
 </main></div>
 <div id="restoremodal" class="overlay hidden"><div class="modal"><div class="eyebrow" style="color:var(--red)">Restore a previous version</div><h2 style="margin-top:10px">Replace this save?</h2><p id="restoretext"></p><p>The current encrypted save will be preserved in a rollback backup. Keep the game closed until the operation finishes.</p><label style="display:flex;gap:9px"><input id="restoreconfirm" type="checkbox"> I confirm the game is closed and this is the correct save.</label><div class="row"><button id="cancelRestore">Cancel</button><button id="confirmRestore" class="primary" disabled>Restore version</button></div></div></div><div id="toast" class="toast hidden" role="status" aria-live="polite" title="Tap to close" style="cursor:pointer"></div>
 <script>
@@ -34,7 +350,7 @@ transferClose.addEventListener('click',()=>{clearTimeout(transferHide);transferN
 let transferPoll=null,transferPolling=false,transferBaseline=0,backgroundRunning=false;
 function monitorTransfer(){if(!transferPoll)transferPoll=setInterval(pollTransfer,1500);}
 transferCancel.addEventListener('click',async()=>{try{await api('/api/sync-cancel',{});transferText.textContent='Cancelling safely · local backup retained';}catch(e){notify(e.message,true);}});
-async function pollTransfer(){if(transferPolling||document.hidden)return;transferPolling=true;try{const s=await api('/api/transfer'),wasActive=backgroundRunning;backgroundRunning=!!s.active;setControls();if(backgroundRunning)monitorTransfer();if(!backgroundRunning&&!busy&&transferPoll){clearInterval(transferPoll);transferPoll=null;}if(!s.sequence&&!backgroundRunning)return;transferSeq=Number(s.sequence)||0;if(transferAlreadySeen(transferSeq)&&!(backgroundRunning&&transferSeq>transferSeen.seq))return;const phases=['Waiting to upload','Checking local backup','Preparing cloud folders','Checking existing cloud copy','Uploading to cloud','Checking the upload','Saving the backup record','Upload verified','Upload failed · local backup retained'];const match=(s.file||'').match(/-(PPSA\d{5})-/),game=match&&items.find(g=>g.title===match[1]);transferTitle.textContent=game?game.name:s.name||'Cloud sync';const total=Number(s.total),done=Number(s.done),percent=total>0?Math.min(100,Math.floor(done/total*100)):0;transferText.textContent=(backgroundRunning&&s.cancelled?'Cancelling safely':!backgroundRunning&&s.cancelled?'Cancelled · local backup retained':!backgroundRunning&&s.result?'Upload failed · local backup retained':phases[s.phase]||'Working')+([4,5].includes(s.phase)&&total>0&&(!s.cancelled||backgroundRunning)?' · '+percent+'% · '+(done/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MiB':'')+(s.phase===8&&!s.cancelled?' · transport '+s.transport+' / HTTP '+s.http:'');transferMeter.value=percent;transferMeter.classList.toggle('hidden',![4,5].includes(s.phase)||(!backgroundRunning&&s.cancelled));transferCancel.classList.toggle('hidden',!backgroundRunning);transferNotice.classList.remove('hidden');clearTimeout(transferHide);if(!backgroundRunning){markTransferSeen();transferHide=setTimeout(()=>transferNotice.classList.add('hidden'),8000);}if(wasActive&&!backgroundRunning){versionCache.clear();await loadQueue();if(selected)await loadBackups();}}catch{/* Status errors never cancel the console worker. */}finally{transferPolling=false;}}
+async function pollTransfer(){if(transferPolling||document.hidden)return;transferPolling=true;try{const s=await api('/api/transfer'),wasActive=backgroundRunning;backgroundRunning=!!s.active;setControls();if(backgroundRunning)monitorTransfer();if(!backgroundRunning&&!busy&&transferPoll){clearInterval(transferPoll);transferPoll=null;}if(!s.sequence&&!backgroundRunning)return;transferSeq=Number(s.sequence)||0;if(transferAlreadySeen(transferSeq)&&!(backgroundRunning&&transferSeq>transferSeen.seq))return;const phases=['Waiting to upload','Checking local backup','Preparing cloud folders','Checking existing cloud copy','Uploading to cloud','Checking the upload','Saving the backup record','Upload verified','Upload failed · local backup retained'];const match=(s.file||'').match(/-(PPSA\d{5})-/),game=match&&items.find(g=>g.title===match[1]);transferTitle.textContent=game?game.name:s.name||'Cloud sync';const total=Number(s.total),done=Number(s.done),percent=total>0?Math.min(100,Math.floor(done/total*100)):0;transferText.textContent=(backgroundRunning&&s.cancelled?'Cancelling safely':!backgroundRunning&&s.cancelled?'Cancelled · local backup retained':!backgroundRunning&&s.result?'Upload failed · local backup retained':phases[s.phase]||'Working')+([4,5].includes(s.phase)&&total>0&&(!s.cancelled||backgroundRunning)?' · '+percent+'% · '+(done/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MiB':'')+(s.phase===8&&!s.cancelled?' · transport '+s.transport+' / HTTP '+s.http:'');transferMeter.value=percent;transferMeter.classList.toggle('hidden',![4,5].includes(s.phase)||(!backgroundRunning&&s.cancelled));transferCancel.classList.toggle('hidden',!backgroundRunning);transferNotice.classList.remove('hidden');clearTimeout(transferHide);if(!backgroundRunning){markTransferSeen();transferHide=setTimeout(()=>transferNotice.classList.add('hidden'),8000);}if(wasActive&&!backgroundRunning){versionCache.clear();await loadQueue();await loadGames();if(selected)await loadBackups();}}catch{/* Status errors never cancel the console worker. */}finally{transferPolling=false;}}
 async function startUpload(file){const r=await operation('Starting background upload…',()=>api('/api/sync-start',file?{file}:{}));if(r&&r.background){backgroundRunning=true;setControls();monitorTransfer();await pollTransfer();}}
 const googlePanel=document.createElement('form');googlePanel.className='settingspage';googlePanel.style.marginBottom='24px';
 googlePanel.innerHTML='<h3>Google Drive · sign-in preview</h3><p class="subtitle">Connect on your phone. Google backup transfers are not enabled in this development milestone; WebDAV stays active.</p><p id="googleStatus" role="status" class="subtitle">Not checked yet</p><details><summary>Developer setup · registered PSCloud Google application</summary><label for="googleClient">TV / Limited Input device client ID</label><input id="googleClient" autocomplete="off" placeholder="Registered Google OAuth client ID"><label for="googleSecret">Client secret, if supplied by Google</label><input id="googleSecret" type="password" autocomplete="off"><p class="subtitle">This is an application credential, not your Google password. Normal users will not need these fields once PSCloud has a registered public application.</p></details><button id="googleConnect" class="primary" style="margin-top:18px">Connect Google Drive</button><div id="googleApproval" class="info hidden"><a href="https://www.google.com/device" target="_blank" rel="noopener noreferrer">Open Google approval on your phone ↗</a><p>Enter this one-time Google approval code: <strong id="googleCode"></strong></p><button id="googleCheck" type="button">Check approval</button><p class="subtitle">This code authorizes Google access; it is not PSCloud dashboard pairing. Never share it.</p></div>';
@@ -44,19 +360,24 @@ googlePanel.addEventListener('submit',async e=>{e.preventDefault();const r=await
 $('googleCheck').addEventListener('click',async()=>{const r=await operation('Checking Google approval…',()=>api('/api/google/poll',{}));if(!r)return;if(r.authorized){$('googleApproval').classList.add('hidden');await googleStatus();}else $('googleStatus').textContent=r.pending?'Waiting for approval · wait a few seconds before checking again':'Approval expired or denied · start sign-in again';});
 const retentionLabel=document.createElement('label');retentionLabel.innerHTML='<input id="keepLatestLocal" type="checkbox"> Keep only the newest backup of each game on the PS5';const retentionHelp=document.createElement('p');retentionHelp.className='subtitle';retentionHelp.textContent='Frees space on the PS5 by removing older copies once they are safely in your cloud. Backups that have not been uploaded yet are always kept.';$('preferencesform').insertBefore(retentionLabel,$('prefOther'));retentionLabel.after(retentionHelp);
 const compactLabel=document.createElement('label');compactLabel.innerHTML='<input id="compactBackups" type="checkbox"> Smaller backups (recommended)';const compactHelp=document.createElement('p');compactHelp.className='subtitle';compactHelp.textContent='Saves only your game progress, about 90% smaller, and can be shared with other consoles. To restore one, the game needs its own save on this PS5 first. Off: full copies of the save files (firmware 11.40 only). Older backups still work either way.';$('preferencesform').insertBefore(compactLabel,retentionLabel);compactLabel.after(compactHelp);
-async function loadPreferences(){preferences=await api('/api/preferences');$('autoUpload').checked=preferences.auto_upload;$('keepLatestLocal').checked=!!preferences.local_keep_latest;$('compactBackups').checked=!!preferences.compact_backups;$('gameCloseBackup').checked=!!preferences.game_close_backup;$('gameCloseBackup').disabled=!preferences.game_close_available;$('compactBackups').disabled=!!preferences.compact_required;$('backup').dataset.unsupported=String(dashboardFirmware!=='11.40'&&!preferences.compact_backups);}
-const queuePanel=document.createElement('div');queuePanel.style.marginBottom='32px';queuePanel.innerHTML='<div class="sectionhead"><div><h2>Upload queue <span id="queuecount" class="badge">0 pending</span></h2><p>Saved locally on your PS5. Upload them all, or choose an individual backup.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="syncAll" class="primary">Upload all ↗</button><button id="refreshQueue" class="ghost">Refresh ↻</button></div></div><div id="queueitems" class="versions"></div>';$('uploads').append(queuePanel);$('syncAll').addEventListener('click',()=>$('sync').click());
+async function loadPreferences(){preferences=await api('/api/preferences');$('autoUpload').checked=preferences.auto_upload;$('keepLatestLocal').checked=!!preferences.local_keep_latest;$('compactBackups').checked=!!preferences.compact_backups;$('gameCloseBackup').checked=!!preferences.game_close_backup;$('closeNote').textContent=preferences.game_close_backup?'Backup on close is on globally':'Backup on close is off globally';$('gameCloseBackup').disabled=!preferences.game_close_available;$('compactBackups').disabled=!!preferences.compact_required;$('backup').dataset.unsupported=String(dashboardFirmware!=='11.40'&&!preferences.compact_backups);}
 const pcControls=document.createElement('div');pcControls.className='toolbar';pcControls.innerHTML='<div><strong>Upload a backup from your PC</strong><div class="subtitle">Original PSCloud whole-game ZIP only · 512 MiB maximum · do not extract or repack.</div></div><input id="pcfile" type="file" accept=".zip,application/zip" style="width:auto;max-width:100%"><button id="importPC" class="ghost">Add to queue ↑</button>';$('detail').insertBefore(pcControls,$('detail').querySelector('.sectionhead'));
 let duplicateImport=null;
 const sharePanel=document.createElement('div');
 sharePanel.innerHTML='<label class="hidden"><input id="shareClosed" type="checkbox"></label><div class="panelintro"><h3>Share saves with another PS5</h3><p class="subtitle">Works for any game, between any firmware. Only your game progress is shared; the other console keeps its own save keys. No cloud account needed.</p></div><div class="sharegrid"><div class="sharecard"><div class="sharehead"><span class="shareicon">↗</span><div><strong>Send to another PS5</strong><small>Make a save file to copy over</small></div></div><ol class="steps"><li>Switch on <b>Game closed</b> at the top.</li><li>Choose what to include.</li><li>Export, then copy the ZIP to the other PS5 (or use the USB tab).</li></ol><div id="shareSlots" class="slotpicks"></div><p class="subtitle">Tip: untick large replay or ghost slots to make the file smaller.</p><button id="shareExport" class="primary">Export save file ↓</button></div><div class="sharecard"><div class="sharehead"><span class="shareicon in">↙</span><div><strong>Receive from another PS5</strong><small>Use a save file someone sent you</small></div></div><ol class="steps"><li>Close the game if it is running. PSCloud checks this for you.</li><li>Choose the ZIP and check it. Checks never change your save.</li><li>Replace my save. Slots this PS5 does not have are created, even if the game is not installed.</li></ol><input id="shareFile" type="file" accept=".zip,application/zip" aria-label="Shared save ZIP"><details class="shareoptions"><summary>Options</summary><label><input id="shareSkip" type="checkbox"> Skip save slots this profile does not have</label><label><input id="shareAllowVersion" type="checkbox"> Allow a save from an older or unknown game version</label><label><input id="shareCreate" type="checkbox"> Create the save slots this profile does not have yet</label><label><input id="shareNotInstalled" type="checkbox"> The game is not installed here: write the save anyway</label></details><div class="usbactions"><button id="shareImport" class="primary">Check this save</button><button id="shareCheck" class="ghost" data-unsupported="true">Check again</button></div><p id="shareStatus" class="subtitle" role="status"></p><button id="shareFix" class="hidden">Fix and check again</button><div id="shareInto" class="hidden" style="margin:10px 0"></div><div class="replacebox"><label><input id="shareConfirm" type="checkbox"> Replace my save for this game (a rollback copy is kept)</label><button id="shareRestore" class="danger" data-unsupported="true">Replace my save</button><small>Do not turn off the console while replacing. Afterwards, start the game to check your progress.</small></div></div></div>';
 $('detail').insertBefore(sharePanel,pcControls);
 let sharedCandidate=null;
-let dashboardFirmware='11.40',dashboardPid=0;
+let dashboardFirmware='11.40',dashboardPid=0,cloudConfigured=false;
 function shareContext(){return {...params(),slot:'WholeGame'};}
 function sameSharedContext(){const c=shareContext();return sharedCandidate&&c.user===sharedCandidate.context.user&&c.title===sharedCandidate.context.title;}
 function shareButtons(){const same=!!selected&&sameSharedContext();if(!same)$('shareInto').classList.add('hidden');$('shareCheck').dataset.unsupported=String(!same);$('shareRestore').dataset.unsupported=String(!same||!sharedCandidate.checked||!$('shareConfirm').checked);setControls();}
-function requireShareClosed(){if(!$('closed').checked)throw Error('Close the game first, then switch on "Game closed" at the top of this page.');}
+function restoreReport(result){
+ const lines=[result.message||'Check Activity for the restore result.'];
+ if(result.partial)for(const key of ['written','skipped','failed']){
+  if(Array.isArray(result[key])&&result[key].length)lines.push(key[0].toUpperCase()+key.slice(1)+' — '+result[key].join(', '));
+ }
+ return lines.join(' · ');
+}
 function offerShareFix(reason){const b=$('shareFix');b.classList.add('hidden');const fix=/skip missing slots/i.test(reason)?'shareCreate':/allow a different game version/i.test(reason)?'shareAllowVersion':/write it anyway|Install this game/i.test(reason)?'shareNotInstalled':null;if(!fix)return;b.textContent=fix==='shareCreate'?'Create the missing slots and check again':fix==='shareNotInstalled'?'Write it without the game and check again':'Allow this game version and check again';b.dataset.fix=fix;b.classList.remove('hidden');}
 /* "Put into": saves in a shared file that this profile lacks can go into an existing save of this
  * profile instead of a new slot, for example a character from slot 3 into a new game the game
@@ -76,7 +397,7 @@ function renderShareInto(){const box=$('shareInto');box.replaceChildren();box.cl
 /* A save's label from the PS5 together with its folder name, so a choice is never ambiguous. */
 function shareIntoName(slot){const shown=slotName(slot);return shown===slot?slot:shown+' ('+slot+')';}
 function shareOptionsChanged(){if(sharedCandidate&&sharedCandidate.checked){sharedCandidate.checked=false;$('shareStatus').textContent='Options changed. Choose Check again before replacing your save.';}shareButtons();}
-function shareOptions(){const o={};if($('shareSkip').checked||$('shareCreate').checked)o.skip_missing='yes';if($('shareAllowVersion').checked)o.allow_version='yes';if($('shareCreate').checked)o.create_missing='yes';if($('shareNotInstalled').checked)o.not_installed='yes';
+function shareOptions(){const o={};if($('shareSkip').checked)o.skip_missing='yes';if($('shareAllowVersion').checked)o.allow_version='yes';if($('shareCreate').checked)o.create_missing='yes';if($('shareNotInstalled').checked)o.not_installed='yes';
  const into=shareIntoText([...$('shareInto').querySelectorAll('select')].map(p=>[p.dataset.from,p.value]));if(into)o.into=into;return o;}
 function renderShareSlots(g){const box=$('shareSlots');box.replaceChildren();for(const s of g.slots){const label=document.createElement('label');const input=document.createElement('input');input.type='checkbox';input.checked=true;input.value=s.slot;label.append(input,' '+slotName(s.slot));box.append(label);}}
 function shareSlotSelection(){const boxes=[...$('shareSlots').querySelectorAll('input')];const chosen=boxes.filter(b=>b.checked).map(b=>b.value);if(!chosen.length)throw Error('Choose at least one save slot to share.');return chosen.length<boxes.length?{slots:chosen.join(',')}:{};}
@@ -87,7 +408,7 @@ $('shareCheck').addEventListener('click',async()=>{if(!sameSharedContext())retur
 $('shareFix').addEventListener('click',()=>{const id=$('shareFix').dataset.fix;if(id)$(id).checked=true;$('shareFix').classList.add('hidden');$('shareCheck').click();});
 $('shareConfirm').addEventListener('change',shareButtons);
 for(const id of ['shareSkip','shareAllowVersion','shareCreate','shareNotInstalled'])$(id).addEventListener('change',shareOptionsChanged);
-$('shareRestore').addEventListener('click',async()=>{if(!sameSharedContext()||!sharedCandidate.checked||!$('shareConfirm').checked)return;const r=await operation('Replacing your save with rollback protection; do not turn off the console…',async()=>{await gameClosedCheck();return api('/api/share-restore',{...sharedCandidate.context,...shareOptions(),file:sharedCandidate.file,sha256:sharedCandidate.sha256,closed:'yes',confirm:'yes'});});if(r){sharedCandidate.checked=false;$('shareConfirm').checked=false;$('shareStatus').textContent='Done. A rollback copy of your old save was kept. Start the game to check your progress.';if(selected)loadSync(selected);}shareButtons();});
+$('shareRestore').addEventListener('click',async()=>{if(!sameSharedContext()||!sharedCandidate.checked||!$('shareConfirm').checked)return;const r=await operation('Replacing your save with rollback protection; do not turn off the console…',async()=>{await gameClosedCheck();return api('/api/share-restore',{...sharedCandidate.context,...shareOptions(),file:sharedCandidate.file,sha256:sharedCandidate.sha256,closed:'yes',confirm:'yes'});});if(r){sharedCandidate.checked=false;$('shareConfirm').checked=false;$('shareStatus').textContent=restoreReport(r);notify(r.message,!!r.partial);await loadGames();if(selected)loadSync(selected);}shareButtons();});
 /* Guided receive: works for a profile that has never saved the game. The game itself
  * creates its first save; this page only waits for it and then runs the staged check. */
 const FIRST_SAVE_HINTS={/* 'PPSA00000':'Saves after the first cutscene.' — add entries from tested games */};
@@ -97,7 +418,7 @@ function recvSummary(name){const p=recv.pkg,box=$('recvSummary');box.replaceChil
 function recvSteps(lines,current){if(recv&&recv.current!==current){recv.current=current;recv.since=Date.now();}const waited=recv?Math.floor((Date.now()-recv.since)/60000):0;const box=$('recvSteps');box.replaceChildren();const list=document.createElement('ol');list.style.cssText='margin:0;padding-left:0;list-style:none;display:grid;gap:6px';lines.forEach((text,i)=>{const item=document.createElement('li');const mark=i<current?'✓':i===current?'⏳':'○';item.textContent=mark+'  '+text+(i===current&&waited>=1?' · waiting '+waited+' min':'');if(i<current)item.style.opacity='0.6';if(i===current)item.style.fontWeight='600';list.append(item);});box.append(list);box.classList.remove('hidden');}
 function recvMessage(text,error){const box=$('recvSteps');box.replaceChildren();const p=document.createElement('div');p.textContent=text;if(error)p.style.color='var(--red)';box.append(p);box.classList.remove('hidden');}
 function recvAddNote(text){const box=$('recvSteps');const p=document.createElement('p');p.className='subtitle';p.style.marginTop='10px';p.textContent=text;box.append(p);}
-async function recvWriteOffer(user,title,options,count){recv.running=true;recvMessage('Checked. '+count+(count===1?' save slot is':' save slots are')+' ready to be created on this profile. Nothing has been written yet.');recvAddNote('Writing creates '+(count===1?'the slot':'the slots')+' and fills '+(count===1?'it':'them')+' with the shared save. If the game is installed, it must be closed.');const b=$('recvFix');b.textContent='Write the save to this PS5';b.classList.remove('hidden');b.onclick=async()=>{b.classList.add('hidden');const imported=recv.imported;const done=await operation('Creating the save slots and writing the shared save…',()=>api('/api/share-restore',{user,title,slot:'WholeGame',...options,file:imported.file,sha256:imported.sha256,closed:'yes',confirm:'yes'}));if(done){recvReset();notify('Shared save written. It is ready when you start the game.');await loadGames();}else{recv.running=false;recvMessage('Writing failed. See Activity for the reason; nothing was left half-written.',true);}};recv.running=false;}
+async function recvWriteOffer(user,title,options,count){recv.running=true;recvMessage('Checked. '+count+(count===1?' save slot is':' save slots are')+' ready to be created on this profile. Nothing has been written yet.');recvAddNote('Writing creates '+(count===1?'the slot':'the slots')+' and fills '+(count===1?'it':'them')+' with the shared save. If the game is installed, it must be closed.');const b=$('recvFix');b.textContent='Write the save to this PS5';b.classList.remove('hidden');b.onclick=async()=>{b.classList.add('hidden');const imported=recv.imported;const done=await operation('Creating the save slots and writing the shared save…',async()=>{await gameClosedCheck();return api('/api/share-restore',{user,title,slot:'WholeGame',...options,file:imported.file,sha256:imported.sha256,closed:'yes',confirm:'yes'});});if(done){recvReset();notify(restoreReport(done),!!done.partial);await loadGames();}else{recv.running=false;recvMessage('Writing stopped. Check Activity and the save slots before trying again.',true);}};recv.running=false;}
 function recvSchedule(ms){if(!recv)return;clearTimeout(recv.timer);recv.timer=setTimeout(recvEvaluate,ms);}
 function recvReset(){if(recv)clearTimeout(recv.timer);recv=null;$('recvFile').value='';for(const id of ['recvSteps','recvSummary','recvFix','recvCancel'])$(id).classList.add('hidden');}
 async function recvLoadUsers(){const r=await api('/api/users');const select=$('recvUser'),previous=select.value;select.replaceChildren();for(const u of r.users){const option=document.createElement('option');option.value=u.user;option.textContent=(u.name||'Profile')+' · '+u.user;select.append(option);}const preferred=currentUser||previous||(items[0]&&items[0].user);if(preferred&&r.users.some(u=>u.user===preferred))select.value=preferred;}
@@ -105,15 +426,15 @@ async function recvEvaluate(){if(!recv||recv.running)return;let s;try{s=await ap
  const anyway=extra=>{const b=$('recvFix');b.textContent=s.installed?'Write it now: create the save slots':'Write it now, without the game';b.onclick=()=>{b.classList.add('hidden');recv.anyway=true;recvCheck(s,extra);};b.classList.remove('hidden');};
  if(!s.installed&&!recv.anyway){recvSteps(steps,0);if(s.slots.length||recv.pkg.full){recvAddNote(s.slots.length?game+' is not installed here, but this profile has its save. PSCloud can write this save now; it will be there when you install the game.':game+' was never on this profile. PSCloud can create its save slots now; they will be there when you install the game.');anyway({not_installed:'yes',create_missing:'yes'});}recvSchedule(5000);return;}
  if(!s.slots.length&&!recv.anyway){recvSteps(steps,1);if(recv.pkg.full){recvAddNote('No save of '+game+' on this profile yet. PSCloud can create the save slots instead of waiting for the game.');anyway({create_missing:'yes'});}recvSchedule(4000);return;}
- if(s.mounted||s.running===true){recvSteps(steps,2);recvSchedule(3000);return;}
+ if(s.mounted||s.running!==false){recvSteps(steps,2);if(s.running==null)recvAddNote('Waiting for PSCloud to verify that the game is closed.');recvSchedule(3000);return;}
  recvSteps(steps,3);await recvCheck(s,{...(!s.installed?{not_installed:'yes'}:{}),...(!s.slots.length?{create_missing:'yes'}:{})});}
-async function recvCheck(status,extra){recv.running=true;$('recvFix').classList.add('hidden');const user=$('recvUser').value,title=recv.pkg.title,missing=recv.pkg.slots.filter(slot=>!status.slots.includes(slot));const context={user,title,slot:'WholeGame'};const options={...extra};if(recv.converted)options.allow_version='yes';if(missing.length){options.skip_missing='yes';if(recv.pkg.full||status.slots.length)options.create_missing='yes';}let reason='';
+async function recvCheck(status,extra){recv.running=true;$('recvFix').classList.add('hidden');const user=$('recvUser').value,title=recv.pkg.title,missing=recv.pkg.slots.filter(slot=>!status.slots.includes(slot));const context={user,title,slot:'WholeGame'};const options={...extra};if(recv.converted)options.allow_version='yes';if(missing.length&&(recv.pkg.full||status.slots.length))options.create_missing='yes';let reason='';
  const result=await operation('Checking the shared save on a temporary copy; your saves are not changed…',async()=>{try{if(!recv.imported){const response=await fetch('/api/share-import?'+new URLSearchParams(context),{method:'POST',credentials:'same-origin',headers:{'X-PSCloud-Request':'1','Content-Type':'application/zip'},body:recv.file});const imported=await response.json();if(!response.ok)throw Error(imported.message||'Import failed');recv.imported=imported;}return await api('/api/share-check',{...context,...options,file:recv.imported.file,sha256:recv.imported.sha256,closed:'yes'});}catch(e){reason=e.message;throw e;}});
  if(!recv)return;recv.running=false;
  if(!result){recvMessage(reason||'Check failed. See Activity for details.',true);if(/allow a different game version/i.test(reason)){const b=$('recvFix');b.textContent='Allow this game version and check again';b.onclick=()=>recvCheck(status,{...extra,allow_version:'yes'});b.classList.remove('hidden');}return;}
  if(!status.slots.length){recvWriteOffer(user,title,options,missing.length);return;}
- const imported=recv.imported,file=recv.file;recvReset();await loadGames();const slots=items.filter(i=>i.user===user&&i.title===title);if(!slots.length){notify('Checked, but the game no longer appears in the library. Refresh and try again.',true);return;}
- await openGame({...slots[0],slots,installed:true});
+ const imported=recv.imported,file=recv.file;recvReset();if(user!==currentUser)await selectProfile(user);else await loadGames();const slots=items.filter(i=>i.user===user&&i.title===title);if(!slots.length){notify('Checked, but the game no longer appears in the library. Refresh and try again.',true);return;}
+ await openGame({...slots[0],slots,installed:!!status.installed});
  sharedCandidate={...imported,context,checked:true,fileSlots:recv.pkg?recv.pkg.slots:null};renderShareInto();$('shareSkip').checked=!!options.skip_missing;$('shareAllowVersion').checked=!!options.allow_version;$('shareCreate').checked=!!options.create_missing;$('shareNotInstalled').checked=!!options.not_installed;
  $('shareStatus').textContent='Shared save from '+file.name+' checked and ready; your save has not been changed.'+(missing.length?(options.create_missing?' '+missing.length+(missing.length===1?' slot is':' slots are')+' new on this profile; PSCloud creates '+(missing.length===1?'it':'them')+' when you replace your save, or you can choose below one of your saves to put '+(missing.length===1?'it':'them')+' into.':' '+missing.length+(missing.length===1?' slot was':' slots were')+' skipped because the game has not created them yet; import the same ZIP again later to add them.'):'')+' To use it, switch on "Game closed" at the top, tick the box below and choose Replace my save.';
  shareButtons();$('shareStatus').scrollIntoView({block:'center'});notify('Shared save checked and ready to use.');document.title='✓ Save ready · '+pageTitle;setTimeout(()=>{document.title=pageTitle;},60000);}
@@ -229,7 +550,7 @@ function pcSaveCard(){const card=el('div','sharecard');card.id='pcSave';
  card.querySelector('#pcSaveUse').addEventListener('click',async()=>{if(!pcSave.plan)return;await recvConvert(pcSaveLayout(pcSave.plan));view('library');const drop=$('recvDrop');if(drop)drop.scrollIntoView({behavior:'smooth',block:'center'});});
  return card;}
 /* A PSCloud ZIP is used as is; any other save ZIP or folder is converted to one first. */
-async function recvStart(file){if(recv)clearTimeout(recv.timer);recv=null;if(!file)return;if(file.size>512*1024*1024){notify('Maximum file size is 512 MiB.',true);return;}
+async function recvStart(file){toggleReceive(true);if(recv)clearTimeout(recv.timer);recv=null;if(!file)return;if(file.size>512*1024*1024){notify('Maximum file size is 512 MiB.',true);return;}
  try{let pkg;try{pkg=await readPackageManifest(file);}catch(e){return await recvConvert(await SaveImport.unzip(new Uint8Array(await file.arrayBuffer())));}
   await recvLoadUsers();recv={file,pkg,timer:null,imported:null,running:false,current:-1,since:Date.now()};$('recvCancel').classList.remove('hidden');await recvEvaluate();}catch(e){notify(e.message,true);recvReset();}}
 async function recvConvert(files){if(recv)clearTimeout(recv.timer);recv=null;
@@ -267,7 +588,7 @@ function notify(text,error=false){$('toast').textContent=text;$('toast').classLi
 async function api(path,data){
  const options={headers:{'X-PSCloud-Request':'1'},credentials:'same-origin'};
  if(data){options.method='POST';options.body=new URLSearchParams(data);}
- const safeRead=!data&&['/api/state','/api/preferences','/api/games','/api/queue','/api/backups','/api/log','/api/google/status','/api/users','/api/sync-status','/api/peers','/api/cloud-profiles','/api/game-settings','/api/storage','/api/usb','/api/usb-files','/api/remote','/api/encryption','/api/cloud-housekeeping','/api/running'].includes(path.split('?')[0]);
+ const safeRead=!data&&['/api/state','/api/preferences','/api/games','/api/history','/api/queue','/api/backups','/api/log','/api/google/status','/api/users','/api/sync-status','/api/peers','/api/cloud-profiles','/api/game-settings','/api/storage','/api/usb','/api/usb-files','/api/remote','/api/encryption','/api/cloud-housekeeping','/api/running'].includes(path.split('?')[0]);
  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  for(let attempt=0;;attempt++){
   let r;try{r=await fetch(path,options);}catch(e){if(safeRead&&attempt<3){await delay(250*2**attempt);continue;}throw e;}
@@ -277,9 +598,9 @@ async function api(path,data){
   if(!r.ok)throw Error(body.message||'Request failed');return body;
  }
 }
-function setControls(){const active=busy||versionLoading;$('busybar').classList.toggle('hidden',!active);document.querySelectorAll('button').forEach(b=>b.disabled=(active&&!b.classList.contains('nav')&&!b.classList.contains('tab')&&b.id!=='back'&&b.id!=='cloudbadge'&&b.id!=='cancelUpload')||(backgroundRunning&&(b.id==='sync'||b.dataset.upload==='true'))||b.dataset.unsupported==='true');$('confirmRestore').disabled=active||!$('restoreconfirm').checked;}
-async function operation(text,fn){if(busy||versionLoading)return;busy=true;setControls();notify(text);const restoreWait=/restor/i.test(text)?setTimeout(()=>notify('Restore is still processing. Do not retry or restart. Open Activity for the last logged stage.',true),90000):null;try{monitorTransfer();const r=await fn();await pollTransfer();versionCache.clear();notify(r.message||'Complete.');return r;}catch(e){await pollTransfer();notify(e.message,true);}finally{if(restoreWait)clearTimeout(restoreWait);busy=false;if(!backgroundRunning&&transferPoll){clearInterval(transferPoll);transferPoll=null;}setControls();setTimeout(()=>$('toast').classList.add('hidden'),11000);}}
-function view(name){activeView=name;['library','detail','uploads','storage','settings','activity'].forEach(id=>$(id).classList.toggle('hidden',id!==name));document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));if(name==='activity'){logSize=-1;watchLog();}if(name==='uploads')loadUsb().then(loadQueue);if(name==='storage')loadStorage();if(name==='library')loadRunning();if(name==='settings')updateLoad();if(name==='settings'&&!busy){googleStatus().catch(e=>notify(e.message,true));loadPeers().then(loadLinks);loadCloudSpace();loadEncryption();}rememberPlace();}
+function setControls(){const active=busy||versionLoading;$('profileSelect').disabled=active;$('busybar').classList.toggle('hidden',!active);document.querySelectorAll('button').forEach(b=>b.disabled=(active&&!b.classList.contains('nav')&&!b.classList.contains('tab')&&b.id!=='back'&&b.id!=='cloudbadge'&&b.id!=='cancelUpload')||(backgroundRunning&&(b.id==='sync'||b.dataset.upload==='true'))||b.dataset.unsupported==='true');$('confirmRestore').disabled=active||!$('restoreconfirm').checked;}
+async function operation(text,fn){if(busy||versionLoading)return;busy=true;setControls();notify(text);const restoreWait=/restor/i.test(text)?setTimeout(()=>notify('Restore is still processing. Do not retry or restart. Open Activity for the last logged stage.',true),90000):null;try{monitorTransfer();const r=await fn();await pollTransfer();versionCache.clear();notify(r.message||'Complete.',!!r.partial);return r;}catch(e){await pollTransfer();notify(e.message,true);}finally{if(restoreWait)clearTimeout(restoreWait);busy=false;if(!backgroundRunning&&transferPoll){clearInterval(transferPoll);transferPoll=null;}setControls();setTimeout(()=>$('toast').classList.add('hidden'),11000);}}
+function view(name){activeView=name;document.body.classList.toggle('history-theme',name==='uploads');['library','detail','uploads','storage','settings','activity'].forEach(id=>$(id).classList.toggle('hidden',id!==name));document.querySelectorAll('.nav').forEach(b=>{const on=b.dataset.view===(name==='detail'?'library':name);b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(name==='activity'){logSize=-1;watchLog();}if(name==='uploads')loadUsb().then(loadQueue);if(name==='storage')loadStorage();if(name==='library')loadRunning();if(name==='settings')updateLoad();if(name==='settings'&&!busy){googleStatus().catch(e=>notify(e.message,true));loadPeers().then(loadLinks);loadCloudSpace();loadEncryption();}rememberPlace();}
 /* Refresh keeps the current page: the URL holds the view, open game and tab (#/detail/user/title/tab). */
 let placeRestored=false;
 function rememberPlace(){if(!placeRestored)return;const tab=document.querySelector('#detail .tab.active');let hash='';
@@ -315,8 +636,8 @@ function showProvider(key,fill){const p=CLOUD_PROVIDERS[key]||CLOUD_PROVIDERS.ot
  if(fill&&p.url){const url=$('url');const known=Object.values(CLOUD_PROVIDERS).some(x=>x.url&&x.url===url.value);if(!url.value||known)url.value=p.url;}}
 (function(){const select=$('cloudProvider');if(!select)return;for(const [k,p] of Object.entries(CLOUD_PROVIDERS)){const o=document.createElement('option');o.value=k;o.textContent=p.name;select.append(o);}
  select.addEventListener('change',()=>showProvider(select.value,true));showProvider('koofr',false);})();
-async function state(){const s=await api('/api/state');dashboardFirmware=s.firmware;dashboardPid=Number(s.pid)||0;document.querySelector('.sidebarfooter span:last-child').textContent='v'+s.version+' · FW '+s.firmware+(s.firmware_tested===false?' (untested)':'');$('fwnote').classList.toggle('hidden',s.firmware_tested!==false);$('fwnote').textContent='Firmware '+s.firmware+' has not been tested with PSCloud yet. Backups and sharing work the same way, and every replace first checks a temporary copy and keeps a rollback copy, but keep your own backup until you have confirmed it works. Please report your results.';$('backup').dataset.unsupported=String(s.firmware!=='11.40');$('url').value=s.url;showProvider(providerFromUrl(s.url),false);$('username').value=s.username;$('password').value='';$('cloudbadge').textContent=s.connected?'● Cloud connected':s.configured?'Cloud · settings saved':'Connect cloud';$('cloudbadge').classList.toggle('connected',s.connected);$('statCloud').textContent=s.connected?'Connected':s.configured?'Saved':'Not set';$('connectionStatus').textContent=s.connected?'Connected · latest WebDAV check passed':s.configured?'Credentials saved · test the connection to check access':'Not configured';$('testCloud').dataset.unsupported=String(!s.configured);$('testCloud').disabled=!s.configured;}
-function slotInfo(slot,title){const t=title||(selected&&selected.title);return items.find(i=>i.slot===slot&&(!t||i.title===t)&&(!selected||i.user===selected.user))||items.find(i=>i.slot===slot&&(!t||i.title===t));}
+async function state(){const s=await api('/api/state');dashboardFirmware=s.firmware;cloudConfigured=!!s.configured;dashboardPid=Number(s.pid)||0;$('consoleInfo').textContent='PS5 · '+s.firmware;$('consoleInfo').classList.add('online');$('versionLabel').textContent='PSCloud v'+s.version;$('fwnote').classList.toggle('hidden',s.firmware_tested!==false);$('fwnote').textContent='Firmware '+s.firmware+' has limited testing. Keep a separate backup before restoring.';$('backup').dataset.unsupported=String(s.firmware!=='11.40');$('url').value=s.url;showProvider(providerFromUrl(s.url),false);$('username').value=s.username;$('password').value='';$('cloudbadge').textContent=s.connected?'Cloud connected':s.configured?'Cloud configured':'Saved on this PS5 only';$('cloudbadge').classList.toggle('connected',s.connected);$('connectionStatus').textContent=s.connected?'Connected · latest WebDAV check passed':s.configured?'Credentials saved · test the connection to check access':'Not configured';$('testCloud').dataset.unsupported=String(!s.configured);$('testCloud').disabled=!s.configured;}
+function slotInfo(slot,title){const t=title||(selected&&selected.title);if(selected&&selected.title===t)return selected.slots.find(i=>i.slot===slot);return items.find(i=>i.slot===slot&&(!t||i.title===t)&&inProfile(i));}
 /* The PS5's own label for a slot ("Slot 1 [Auto] A Debt Repaid"), else a readable fallback. */
 function slotName(slot,title){if(slot==='WholeGame')return 'Whole game · all save slots';const i=slotInfo(slot,title);
  if(i){const main=(i.label||'').trim(),sub=(i.sub||'').trim();if(main&&main!==i.name&&main!==slot)return sub&&sub!==main?main+' · '+sub:main;if(sub&&sub!==slot)return sub;}
@@ -330,25 +651,82 @@ let profiles=[],currentUser='';
 function profileName(user){const p=profiles.find(p=>p.user===user);return (p&&p.name)||('Profile '+user);}
 function inProfile(x){return !currentUser||x.user===currentUser;}
 async function loadProfiles(){try{const r=await api('/api/users');profiles=r.users||[];}catch(e){profiles=[];}
- let saved='';try{saved=localStorage.getItem('pscloudProfile')||'';}catch(e){}
- if(!profiles.some(p=>p.user===currentUser))currentUser=profiles.some(p=>p.user===saved)?saved:(profiles[0]?profiles[0].user:'');
+ let saved=null;try{saved=localStorage.getItem('pscloudProfile');}catch(e){}
+ if(!profiles.some(p=>p.user===currentUser))currentUser=profiles.some(p=>p.user===saved)?saved:(profiles.length===1?profiles[0].user:'');
  renderProfiles();}
-function renderProfiles(){const bar=$('profilebar'),list=$('profileSelect');list.replaceChildren();const hour=new Date().getHours();$('greeting').textContent=hour<5?'Good night':hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';$('heroTitle').textContent=currentUser?'Welcome back, '+profileName(currentUser):'Your saves, safe and ready.';$('libraryfor').textContent=currentUser?'Saves for '+profileName(currentUser)+'. Choose a game to back up or share its saves.':'Choose a game to back up or share its saves.';
- if(profiles.length<2){bar.classList.add('hidden');return;}
- for(const p of profiles){const o=document.createElement('option');o.value=p.user;o.textContent=p.name||('Profile '+p.user);list.append(o);}
- list.value=currentUser;bar.classList.remove('hidden');}
-$('gamegrid').after($('receivePanel'));$('receivePanel').style.marginTop='28px';
-$('profileSelect').addEventListener('change',()=>selectProfile($('profileSelect').value));
-async function selectProfile(user){if(user===currentUser)return;currentUser=user;try{localStorage.setItem('pscloudProfile',user);}catch(e){}renderProfiles();$('gameSearch').value='';if(!recv&&$('recvUser').querySelector('option[value="'+user+'"]'))$('recvUser').value=user;await loadGames();await loadQueue();}
+function renderProfiles(){
+ const bar=$('profilebar'),list=$('profileSelect');list.replaceChildren();
+ if(profiles.length>1){const all=el('option','','All profiles');all.value='';list.append(all);}
+ for(const p of profiles){const o=el('option','',profileName(p.user));o.value=p.user;list.append(o);}
+ list.value=currentUser;
+ const who=currentUser?profileName(currentUser):'All profiles';$('profileName').textContent=who;
+ $('profileBadge').textContent=Array.from(who)[0].toLocaleUpperCase();
+ bar.title=who;list.title=who;bar.classList.toggle('hidden',!profiles.length);
+}
+function toggleReceive(visible){
+ $('receivePanel').classList.toggle('hidden',!visible);
+ $('receiveOpen').setAttribute('aria-expanded',String(visible));
+ $('receiveOpen').textContent=visible?'Hide receiver':'Receive save';
+}
+$('receiveOpen').addEventListener('click',()=>toggleReceive($('receivePanel').classList.contains('hidden')));
+$('profileSelect').addEventListener('change',()=>selectProfile($('profileSelect').value).catch(e=>notify(e.message,true)));
+async function selectProfile(user){if(user===currentUser)return;
+ ++detailRequest;selected=null;sharedCandidate=null;currentUser=user;
+ if(activeView==='detail')view('library');
+ items=[];$('gameRows').replaceChildren();$('libraryEmpty').classList.add('hidden');historyRows=[];historyFile='';$('historySearch').value='';renderHistory();try{localStorage.setItem('pscloudProfile',user);}catch(e){}renderProfiles();$('gameSearch').value='';if(!recv&&$('recvUser').querySelector('option[value="'+user+'"]'))$('recvUser').value=user;await loadGames();await loadQueue();}
 let runningTimer=null,runningTitle='',batchTimer=null;
 async function pollBatch(){clearTimeout(batchTimer);let b;try{b=await api('/api/backup-all');}catch(e){return;}const line=$('batchLine');
  if(b.running){line.textContent='Backing up '+Math.min(b.done+1,b.total)+' of '+b.total+(b.current?' · '+b.current:'')+'…';line.classList.remove('hidden');$('backupAll').dataset.unsupported='true';setControls();batchTimer=setTimeout(pollBatch,1500);return;}
  $('backupAll').dataset.unsupported='false';setControls();
  if(b.finished&&Date.now()/1000-b.finished<600){line.textContent='Last run: '+b.backed+' backed up, '+b.unchanged+' unchanged'+(b.skipped?', '+b.skipped+' skipped':'')+(b.failed?', '+b.failed+' failed (see Activity)':'')+'.';line.classList.remove('hidden');}else line.classList.add('hidden');
- if(b.finished&&pollBatch.wasRunning){pollBatch.wasRunning=false;await loadQueue();}
+ if(b.finished&&pollBatch.wasRunning){pollBatch.wasRunning=false;await loadQueue();await loadGames();}
  const sel=$('scheduleHour');if(sel&&document.activeElement!==sel)sel.value=String(b.schedule_hour);}
-function markRunning(){for(const card of document.querySelectorAll('#gamegrid article.game')){const on=card.dataset.title===runningTitle;card.classList.toggle('running',on);const pills=card.querySelector('.pills');let live=pills&&pills.querySelector('.live');if(on&&pills&&!live){live=document.createElement('span');live.className='pill ok live';live.textContent='Playing';pills.prepend(live);}if(!on&&live)live.remove();}}
-async function loadRunning(){clearTimeout(runningTimer);if(activeView==='library'&&!document.hidden){try{const r=await api('/api/running');const box=$('nowplaying');if(r.running){if($('nowplayingName').textContent!==r.name){$('nowplayingIcon').src=r.icon;$('nowplayingName').textContent=r.name;}$('nowplayingNote').textContent=r.backup_on_close?'Backed up when you close it':'Turn on game-close backup in Cloud settings';}runningTitle=r.running?r.title:'';markRunning();box.classList.toggle('hidden',!r.running);$('herocloud').classList.toggle('hidden',!!r.running);}catch(e){}}runningTimer=setTimeout(loadRunning,10000);}
+function dayLabel(seconds){
+ const date=new Date(seconds*1000),today=new Date(),yesterday=new Date();
+ yesterday.setDate(today.getDate()-1);
+ if(date.toDateString()===today.toDateString())return 'Today';
+ if(date.toDateString()===yesterday.toDateString())return 'Yesterday';
+ return date.toLocaleDateString(undefined,{month:'short',day:'numeric',...(date.getFullYear()===today.getFullYear()?{}:{year:'numeric'})});
+}
+function clockLabel(seconds){return new Date(seconds*1000).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});}
+function compactDate(seconds,includeTime=false){
+ const day=dayLabel(seconds);
+ if(day==='Today')return (includeTime?'at ':'')+clockLabel(seconds);
+ return day+(includeTime?' · '+clockLabel(seconds):'');
+}
+function shortPolicy(policy){return ({global_off:'Off globally',game_off:'Off for game',watching:'Watching',sync:'Sync on'})[policy]||'Unknown';}
+function coverFor(g,wide=false){
+ const box=el('span','cover'+(wide?' banner-cover':'')),text=el('span');
+ let hash=0;for(const ch of g.title)hash=(hash*31+ch.charCodeAt(0))>>>0;
+ box.style.setProperty('--hue',String(hash%360));box.setAttribute('aria-hidden','true');
+ const words=g.name.trim().split(/\s+/);
+ text.textContent=g.name===g.title?g.title.slice(-3):words.slice(0,2).map(w=>Array.from(w)[0]).join('').toLocaleUpperCase();
+ box.append(text);
+ const img=el('img');img.alt='';img.decoding='async';img.loading=wide?'eager':'lazy';
+ const sources=[g.icon||'/api/icon?title='+encodeURIComponent(g.title)];
+ if(g.user&&g.slot&&g.slot!=='WholeGame')sources.push('/api/slot-icon?'+new URLSearchParams({user:g.user,title:g.title,slot:g.slot}));
+ img.addEventListener('error',()=>{if(sources.length)img.src=sources.shift();else img.remove();});
+ img.addEventListener('load',()=>{text.hidden=true;img.classList.add('loaded');});
+ box.append(img);img.src=sources.shift();return box;
+}
+function markRunning(){
+ for(const row of $('gameRows').rows){
+  const playing=row.dataset.title===runningTitle;
+  row.classList.toggle('running',playing);row.querySelector('.row-flag').classList.toggle('hidden',!playing);
+ }
+}
+async function loadRunning(){
+ clearTimeout(runningTimer);
+ if(activeView==='library'&&!document.hidden)try{
+  const r=await api('/api/running');
+  if(r.running){
+   $('nowplayingIcon').src=r.icon;$('nowplayingName').textContent=r.name;
+   $('nowplayingNote').textContent=closeDescription(r.on_close);
+  }
+  runningTitle=r.running?r.title:'';markRunning();$('nowplaying').classList.toggle('hidden',!r.running);
+ }catch(e){runningTitle='';markRunning();$('nowplaying').classList.add('hidden');}
+ runningTimer=setTimeout(loadRunning,10000);
+}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadRunning();});
 /* Storage page: where PSCloud keeps files on this PS5, and copying to / receiving from USB. */
 function sizeText(bytes){const n=Number(bytes)||0;if(n<1024)return n+' B';const u=['KB','MB','GB','TB'];let v=n/1024,i=0;while(v>=1024&&i<u.length-1){v/=1024;i++;}return v.toFixed(v<10?1:0)+' '+u[i];}
@@ -376,8 +754,9 @@ async function usbBlob(f){const response=await fetch('/api/usb-file?'+new URLSea
 /* Restore: open the game's Share tab with the file loaded, so the normal check-then-replace
  * steps follow. Without that game for this profile, use the guided receive on My games. */
 async function restoreFromUsb(f){const title=titleOf(f.path),slots=items.filter(i=>i.title===title&&inProfile(i));let file=null;
+ if(new Set(slots.map(s=>s.user)).size>1){notify('Select a single profile before opening this USB save.',true);return;}
  const r=await operation('Reading the save from USB…',async()=>{file=await usbBlob(f);return {message:'Loaded from USB.'};});if(!r||!file)return;
- if(!slots.length){view('library');$('receivePanel').scrollIntoView({block:'start'});await recvStart(file);return;}
+ if(!slots.length){view('library');toggleReceive(true);$('receivePanel').scrollIntoView({block:'start'});await recvStart(file);return;}
  if(!selected||selected.title!==title||selected.user!==slots[0].user)await openGame({...slots[0],slots,installed:slots[0].installed!==false});
  view('detail');showDetailTab('share');const dt=new DataTransfer();dt.items.add(file);$('shareFile').files=dt.files;
  $('shareStatus').textContent='Loaded "Save from '+snapshotDate(f.modified)+'" from USB. Next: close the game, switch on Game closed at the top, then press Check this save. Your save is not changed until you choose Replace my save.';$('shareStatus').scrollIntoView({block:'center'});}
@@ -429,7 +808,7 @@ $('usbCopyAll').addEventListener('click',async()=>{const r=await operation('Copy
  * Existing controls are moved into place, so their behaviour is unchanged. */
 (function(){const prune=el('button','ghost','Clean up older versions');prune.id='cloudPrune';prune.addEventListener('click',async()=>{let keep=$('cloudKeep').value;if(keep==='0'){keep=prompt('Keep how many of the newest versions of this game in the cloud?','5');if(!keep)return;}if(!confirm('Remove all but the newest '+keep+' versions of this game from your cloud? Backups on this PS5 are not affected.'))return;const r=await operation('Cleaning up older cloud versions…',()=>api('/api/cloud-prune',{...shareContext(),keep}));if(r){versionCache.clear();await loadBackups(true);}});
  const refresh=$('refreshBackups'),d=$('detail'),head=d.querySelector('.savehead'),toolbar=d.querySelector('.toolbar'),cloudHead=[...d.querySelectorAll('.sectionhead')].find(x=>x.contains($('versioncount')));
- const hero=el('div','gamehero');const art=el('img','gameart');art.id='detailArt';art.alt='';art.addEventListener('error',()=>art.style.visibility='hidden');art.addEventListener('load',()=>art.style.visibility='visible');
+ const hero=el('div','gamehero');const art=el('span','gameart');art.id='detailArt';
  const info=head.firstElementChild;const pills=el('div','pills static');pills.id='detailPills';info.append(pills);
  const closedCard=el('label','closedcard');closedCard.htmlFor='closed';const closedText=el('div');closedText.append(el('strong','','Game closed'),el('small','','Close the game (PS button → Close game), then switch this on. Needed to back up, share or restore.'));
  const closedLabel=$('closed').parentElement;const sw=el('span','switch');closedCard.append(closedText,$('closed'),sw);closedLabel.remove();
@@ -440,8 +819,10 @@ $('usbCopyAll').addEventListener('click',async()=>{const r=await operation('Copy
  const backupIntro=el('div','panelintro');backupIntro.append(el('h3','','Back up this game'),el('p','subtitle','Saves every save slot of this game on the PS5, then uploads it when automatic upload is on. Unchanged saves are skipped.'));
  const gameOptions=el('div','sharegrid');gameOptions.style.marginBottom='14px';gameOptions.innerHTML='<label class="closedcard" style="cursor:pointer"><div><strong>Back up when I close this game</strong><small>Follows the main setting in Cloud settings. Turn off for games you do not want backed up automatically.</small></div><input id="gameCloseOpt" type="checkbox"><span class="switch"></span></label><label class="closedcard" style="cursor:pointer"><div><strong>Include in Back up all games</strong><small>Turn off to skip this game, for example one with very large save data.</small></div><input id="gameAllOpt" type="checkbox"><span class="switch"></span></label><label class="closedcard" style="cursor:pointer"><div><strong>Sync this game with my other PS5</strong><small>Backs up this game when you close it and brings newer progress from your linked PS5 automatically (checked first). Turning it on here turns it on for both consoles.</small></div><input id="gameSyncOpt" type="checkbox"><span class="switch"></span></label><label class="closedcard" style="cursor:pointer"><div><strong>…and replace my save automatically</strong><small>Only when there is no conflict and the game is closed. A rollback copy is always kept. Without this, PSCloud tells you a newer save is ready.</small></div><input id="gameApplyOpt" type="checkbox"><span class="switch"></span></label>';
  const slotHead=el('div','slothead');const slotTitle=el('h3','','Saves on this PS5');slotTitle.id='slotTitle';const slotView=el('div','viewtoggle');slotView.id='slotView';for(const [mode,label] of [['cards','Cards'],['list','List']]){const b=el('button','',label);b.type='button';b.dataset.mode=mode;b.addEventListener('click',()=>{try{localStorage.setItem('slotView',mode);}catch(e){}if(selected)renderSlotCards(selected);});slotView.append(b);}slotHead.append(slotTitle,slotView);const slotCards=el('div','slotcards');slotCards.id='slotCards';const slotMore=el('div','slotmore hidden');slotMore.id='slotMore';
- panels.backup.append(backupIntro,toolbar,gameOptions,slotHead,slotCards,slotMore,pcControls);
- for(const id of ['gameCloseOpt','gameAllOpt','gameSyncOpt','gameApplyOpt'])$(id).addEventListener('change',async()=>{if(!selected)return;if(id==='gameApplyOpt'&&$('gameApplyOpt').checked)$('gameSyncOpt').checked=true;if(id==='gameSyncOpt'&&!$('gameSyncOpt').checked)$('gameApplyOpt').checked=false;try{await api('/api/game-settings',{title:selected.title,close_backup:$('gameCloseOpt').checked?'1':'0',backup_all:$('gameAllOpt').checked?'1':'0',auto_sync:$('gameSyncOpt').checked?'1':'0',auto_apply:$('gameApplyOpt').checked?'1':'0'});notify('Saved for this game.');}catch(e){notify(e.message,true);}});
+ const policy=el('p','subtitle');policy.id='gamePolicy';policy.setAttribute('aria-live','polite');
+ const rename=el('button','ghost','Edit display name');rename.type='button';rename.id='editGameLabel';rename.addEventListener('click',editGameLabel);
+ panels.backup.append(backupIntro,policy,toolbar,gameOptions,rename,slotHead,slotCards,slotMore,pcControls);
+ for(const id of ['gameCloseOpt','gameAllOpt','gameSyncOpt','gameApplyOpt'])$(id).addEventListener('change',async()=>{if(!selected)return;if(id==='gameApplyOpt'&&$('gameApplyOpt').checked)$('gameSyncOpt').checked=true;if(id==='gameSyncOpt'&&!$('gameSyncOpt').checked)$('gameApplyOpt').checked=false;const g=selected;try{await api('/api/game-settings',{title:g.title,close_backup:$('gameCloseOpt').checked?'1':'0',backup_all:$('gameAllOpt').checked?'1':'0',auto_sync:$('gameSyncOpt').checked?'1':'0',auto_apply:$('gameApplyOpt').checked?'1':'0'});notify('Saved for this game.');await loadGames();}catch(e){notify(e.message,true);}finally{if(g===selected)await loadGameSettings(g);}});
  panels.share.append(sharePanel,pcSaveCard());
  const cloudButtons=el('div','usbactions');cloudButtons.append(prune,refresh);cloudHead.append(cloudButtons);panels.cloud.append(cloudHead,$('versions'),d.querySelector('#detail > .info')||el('span'));
  panels.usb.innerHTML='<div class="panelintro"><h3>Keep this game on a USB drive</h3><p class="subtitle">A copy on an exFAT USB drive lets you go back to this save later, or carry it to another PS5. Every copy is checked after writing.</p></div><div id="gameUsbNone" class="empty">No USB drive found. Plug an exFAT USB drive into the PS5, then press Refresh.</div><div id="gameUsbReady" class="hidden"><div class="sharegrid"><div class="sharecard"><strong>Save to USB now</strong><small>Copies this game\'s progress as it is right now. If nothing changed since the last USB copy, nothing new is written. Switch on Game closed first.</small><button id="gameUsbNow" class="primary">Save to USB now</button></div><div class="sharecard"><strong>Also copy older backups</strong><small>Copies every backup PSCloud keeps for this game on the PS5. Saves already on the drive are skipped.</small><button id="gameUsbAll" class="ghost">Copy older backups</button></div></div><h3 style="margin:22px 0 10px">Saves on the USB drive</h3><div id="gameUsbFiles" class="versions"></div></div><button id="gameUsbRefresh" class="ghost" style="margin-top:14px">Refresh ↻</button>';
@@ -473,7 +854,25 @@ function renderSlotCards(g,all){const box=$('slotCards'),more=$('slotMore');box.
   card.append(pic,text);box.append(card);}
  if(shown.length<g.slots.length){const b=el('button','ghost','Show all '+g.slots.length+' slots');b.addEventListener('click',()=>renderSlotCards(g,true));more.append(b);more.classList.remove('hidden');}
  else if(all&&g.slots.length>limit){const b=el('button','ghost','Show fewer');b.addEventListener('click',()=>{renderSlotCards(g,false);$('slotTitle').scrollIntoView({block:'nearest'});});more.append(b);more.classList.remove('hidden');}}
-async function loadGameSettings(g){try{const r=await api('/api/game-settings?'+new URLSearchParams({title:g.title}));$('gameCloseOpt').checked=r.close_backup;$('gameAllOpt').checked=r.backup_all;$('gameSyncOpt').checked=!!r.auto_sync;$('gameApplyOpt').checked=!!r.auto_apply;}catch(e){}}
+function closeDescription(policy){
+ return ({global_off:'Backup on close is off globally',game_off:'Backup on close is off for this game',watching:'Waiting for a save change and game closure',sync:'Sync backs up changes when this game closes'})[policy]||'Backup setting unavailable';
+}
+function backupDescription(g){
+ if(!g.last_backup)return 'No local backup recorded';
+ const destination=g.uploaded?'Uploaded to cloud':!cloudConfigured?'Saved on this PS5 only · No cloud configured':preferences.auto_upload?'Saved on this PS5 · Upload pending':'Saved on this PS5 only · Automatic upload off';
+ return 'Last backup '+snapshotDate(g.last_backup)+' · '+destination;
+}
+function gameStatus(g){return closeDescription(g.on_close)+' · '+backupDescription(g);}
+async function editGameLabel(){
+ const g=selected;if(!g)return;
+ const value=prompt('Display name for '+g.title+' on all profiles. Leave blank to use '+(g.original_name||g.title)+'. This only changes the library label.',g.name);
+ if(value===null||g!==selected)return;
+ const name=value.trim();
+ if(new TextEncoder().encode(name).length>127){notify('Shorten the display name to 127 UTF-8 bytes or fewer.',true);return;}
+ const result=await operation('Saving display name…',()=>api('/api/game-label',{user:g.user,title:g.title,slot:'WholeGame',name}));
+ if(result)await loadGames();
+}
+async function loadGameSettings(g){try{const r=await api('/api/game-settings?'+new URLSearchParams({title:g.title}));if(g!==selected)return;g.on_close=r.on_close;$('gamePolicy').textContent=gameStatus(g);$('gameCloseOpt').checked=r.close_backup;$('gameAllOpt').checked=r.backup_all;$('gameSyncOpt').checked=!!r.auto_sync;$('gameApplyOpt').checked=!!r.auto_apply;}catch(e){}}
 /* Sync banner: what to do next for this game, like the PS5's own "cloud is newer" prompt. */
 const SYNC_TEXT={in_sync:['ok','In sync','This PS5 and the cloud have the same progress.'],local_newer:['warn','This PS5 is newer','You played here since the last cloud copy. Back up to update the cloud.'],
  cloud_newer:['info','Your other PS5 is newer','Your linked profile has newer progress for this game.'],conflict:['danger','Both changed','This PS5 and your other PS5 both have progress the other does not. Choose which one to keep.'],
@@ -484,7 +883,8 @@ async function loadSync(g){const box=$('syncBanner');box.className='syncbanner';
  const net=r.cloud&&r.cloud.source==='network',ip=net?r.cloud.peer.replace(/:8082$/,''):'';
  const where=net?'on your PS5 '+(r.cloud.firmware||'')+' ('+ip+')':'in the cloud',who=(r.cloud&&r.cloud.name)||'your other PS5';
  let tone,title,text;
- if(r.state==='unknown'){[tone,title,text]=['muted','Sync is not set up','Add your other PS5 under Other PS5s on your network, or connect a cloud, in Cloud settings.'];}
+ if(r.state==='incomplete'){[tone,title,text]=['warn','Sync comparison incomplete','PSCloud could not compare every save slot. Automatic replacement is paused. Refresh both consoles and try again.'];}
+ else if(r.state==='unknown'){[tone,title,text]=['muted','Sync is not set up','Add your other PS5 under Other PS5s on your network, or connect a cloud, in Cloud settings.'];}
  else if(!r.links&&!r.other_found){[tone,title,text]=['muted','Not linked yet','Link this profile with your profile on the other PS5 in Cloud settings, then this shows which one is newer.'];}
  else if(r.state==='other_offline'){[tone,title,text]=['muted','Other PS5 not reachable','Your other PS5 did not answer. Turn it on and start PSCloud there, then open this game again.'];}
  else if(r.state==='in_sync'){[tone,title,text]=['ok','In sync','This PS5 and your other PS5 have the same progress.'];}
@@ -494,9 +894,11 @@ async function loadSync(g){const box=$('syncBanner');box.className='syncbanner';
  else {[tone,title,text]=['warn','This PS5 is newer','You played here after the copy of profile '+who+' '+where+' (saved '+snapshotDate(r.cloud.created)+').'];}
  box.className='syncbanner '+tone;box.replaceChildren();const words=el('div');words.append(el('strong','',title),el('small','',text));box.append(words);
  const actions=el('div','usbactions');const add=(label,cls,fn)=>{const b=el('button',cls,label);b.addEventListener('click',fn);actions.append(b);};
- if(r.state==='unknown'||(!r.links&&!r.other_found))add('Open Cloud settings','ghost',()=>view('settings'));
+ if(r.state==='incomplete')add('Check again','ghost',()=>loadSync(g));
+ else if(r.state==='unknown'||(!r.links&&!r.other_found))add('Open Cloud settings','ghost',()=>view('settings'));
  else {
-  if(r.state==='cloud_newer'||r.state==='conflict')add('Get the newer save','primary',()=>getCloudSave(g));
+  if(r.state==='cloud_newer'||r.state==='conflict')add(r.state==='conflict'?'Check other PS5’s save':'Get the newer save','primary',()=>getCloudSave(g,r));
+  if(net&&r.cloud.stored_created&&r.cloud.sha256)add('Check backup from '+snapshotDate(r.cloud.stored_created),'ghost',()=>getCloudSave(g,r,true));
   if((r.state==='local_newer'||r.state==='conflict'||r.state==='not_in_cloud'||r.state==='only_here')&&r.peers)add('Send to my other PS5',r.state==='conflict'?'ghost':'primary',()=>sendToOther(g));
   if(r.state==='local_newer'||r.state==='not_in_cloud'||r.state==='only_here')add('Back up now','ghost',()=>{showDetailTab('backup');if(!$('closed').checked)notify('Close the game and switch on Game closed first.',true);else $('backup').click();});
  }
@@ -505,26 +907,42 @@ async function loadSync(g){const box=$('syncBanner');box.className='syncbanner';
 async function sendToOther(g){if(!confirm('Send this PS5’s save of '+g.name+' to your other PS5?\n\nIt is checked there first. It replaces the save there only if that PS5 allows it (Cloud settings there); otherwise it waits there for you to choose Replace my save. A rollback copy is always kept.'))return;
  const r=await operation('Backing up and sending to your other PS5…',async()=>{await gameClosedCheck();return api('/api/sync-push',{user:g.user,title:g.title,slot:'WholeGame',closed:'yes',replace:'1'});});
  if(r){notify(r.message);loadSync(g);}}
-/* Uses PSCloud's own game detection; the "Game closed" switch is only needed when it cannot tell. */
-async function gameClosedCheck(){let r=null;try{r=await api('/api/running');}catch(e){}
- if(r&&r.known){if(r.running)throw Error('Close '+(r.name||'the game')+' first: press the PS button, then Close game.');return;}
- requireShareClosed();}
-/* Get the newer save: download and check it, then offer the replace right here in the banner. */
-async function getCloudSave(g){const context={user:g.user,title:g.title,slot:'WholeGame'},box=$('syncBanner'),conflict=/both/i.test((box.querySelector('strong')||{}).textContent||'');
- const r=await operation('Getting the newer save and checking it on a temporary copy. Your save is not changed…',async()=>{await gameClosedCheck();return api('/api/sync-get',{...context,closed:'yes'});});if(!r)return;
+async function gameClosedCheck(){
+ const r=await api('/api/running');
+ if(!r||!r.known||typeof r.running!=='boolean')throw Error('Cannot verify game closure. Try again after PSCloud detects that all games are closed.');
+ if(r.running)throw Error('Close '+(r.name||'the game')+' on the PS5 first.');
+}
+async function getCloudSave(g,comparison,stored=false){
+ const context={user:g.user,title:g.title,slot:'WholeGame'},box=$('syncBanner');
+ const source=comparison.cloud,conflict=comparison.state==='conflict';
+ const choice={source_peer:source.peer||'',source_user:source.user};
+ if(conflict)choice.conflict='yes';
+ if(stored){
+  if(!source.sha256||!source.stored_created)return;
+  choice.stored_sha=source.sha256;
+ }
+ const label=stored?'backup from '+snapshotDate(source.stored_created):'save from your other PS5';
+ const r=await operation('Checking the '+label+' on a temporary copy…',async()=>{
+  await gameClosedCheck();
+  return api('/api/sync-get',{...context,...choice,closed:'yes'});
+ });
+ if(!r||selected!==g)return;
  sharedCandidate={file:r.file,sha256:r.sha256,context,checked:true};
- box.className='syncbanner info';box.replaceChildren();const words=el('div');
- words.append(el('strong','','Newer save ready'),el('small','','Downloaded from your other PS5 and checked on a temporary copy. Your save on this PS5 has not been changed yet.'));
+ box.className='syncbanner '+(stored?'warn':'info');box.replaceChildren();const words=el('div');
+ words.append(el('strong','',stored?'Dated backup ready':'Save checked'),el('small','',stored?'The '+label+' may be older than your current progress. Restoring it will leave sync incomplete.':'Your local save is unchanged. Review the source before replacing it.'));
  const actions=el('div','usbactions'),replace=el('button','primary','Replace my save now'),later=el('button','ghost','Not now');
- replace.addEventListener('click',()=>replaceWithNewer(g,r,conflict));later.addEventListener('click',()=>{sharedCandidate=null;loadSync(g);});
- actions.append(replace,later);box.append(words,actions);box.scrollIntoView({block:'center'});notify('Newer save ready. Choose Replace my save now to use it.');}
-async function replaceWithNewer(g,r,conflict){
- const warning=conflict?'\n\nThis PS5 also has progress the other PS5 does not have. It will be replaced too, but kept in the rollback copy.':'';
- if(!confirm('Replace your save of '+g.name+' on this PS5 with the newer one?'+warning+'\n\nYour current save is kept as a rollback copy. Slots this PS5 does not have yet are created. Do not turn off the console while it runs.'))return;
- const done=await operation('Replacing your save. Do not turn off the console…',async()=>{await gameClosedCheck();return api('/api/share-restore',{user:g.user,title:g.title,slot:'WholeGame',file:r.file,sha256:r.sha256,skip_missing:'yes',create_missing:'yes',...(g.installed?{}:{not_installed:'yes'}),closed:'yes',confirm:'yes'});});
+ replace.addEventListener('click',()=>replaceWithNewer(g,r,conflict,label));later.addEventListener('click',()=>{sharedCandidate=null;loadSync(g);});
+ actions.append(replace,later);box.append(words,actions);box.scrollIntoView({block:'center'});notify('Checked the '+label+'. Your local save is unchanged.');
+}
+async function replaceWithNewer(g,r,conflict,label){
+ if(selected!==g||!sharedCandidate||sharedCandidate.sha256!==r.sha256)return;
+ const warning=r.stored?'\n\nThis backup may be older than the latest progress. Sync will remain incomplete.':conflict?'\n\nBoth consoles have changes. This will replace the progress on this PS5.':'';
+ if(!confirm('Replace your save of '+g.name+' on this PS5 with the '+label+'?'+warning+'\n\nPSCloud keeps a rollback copy of replaced slots and creates missing slots. Keep the console on until it finishes.'))return;
+ const done=await operation('Replacing your save. Do not turn off the console…',async()=>{await gameClosedCheck();return api('/api/share-restore',{user:g.user,title:g.title,slot:'WholeGame',file:r.file,sha256:r.sha256,create_missing:'yes',...(g.installed?{}:{not_installed:'yes'}),closed:'yes',confirm:'yes'});});
  if(!done)return;
- sharedCandidate=null;notify('Done: your save of '+g.name+' now has the newer progress. A rollback copy of the old one is kept.');await loadGames();
- const fresh=items.filter(i=>i.user===g.user&&i.title===g.title);if(fresh.length&&selected&&selected.title===g.title)await openGame({...fresh[0],slots:fresh});else loadSync(g);}
+ sharedCandidate=null;notify(restoreReport(done),!!done.partial);await loadGames();
+ const fresh=items.filter(i=>i.user===g.user&&i.title===g.title);if(fresh.length&&selected===g)await openGame({...fresh[0],slots:fresh});
+}
 /* ---------- Edit (beta): find, compare and change values in a save ---------- */
 /* Save lab: reads a PSCloud shared-save package (stored ZIPs), finds values, compares two
  * loads and writes changed values back with every checksum fixed. Runs in the browser. */
@@ -774,7 +1192,7 @@ $('profilesReload').onclick=()=>editorProfilesLoad(true);
 $('profileImport').onchange=async event=>{try{const file=event.target.files[0];if(!file)return;if(file.size>65536)throw Error('Profile files must be at most 64 KiB.');const p=EditorProfiles.validate(JSON.parse(await file.text()));await editorProfilesRemember(p);}catch(e){notify(e.message,true);}finally{event.target.value='';}};
 $('saveProfileCapture').onclick=async()=>{try{if(!lab.loads.length)throw Error('Load the save first.');const label=$('saveProfileName').value.trim();await editorProfilesRemember(EditorProfiles.capture(lab.loads.at(-1).pkg,lab.edits,label,lab.loads.at(-2)?.pkg));}catch(e){notify(e.message,true);}};
 
-function detailHeader(g){editorProfilesRender();renderSlotCards(g);loadGameSettings(g);loadSync(g);$('detailArt').src='/api/icon?title='+g.title;const pills=$('detailPills');pills.replaceChildren();const state=el('span','pill'+(g.installed?' ok':' warn'),g.installed?'Installed':'Saves only');pills.append(state,el('span','pill',g.slots.length+(g.slots.length===1?' save slot':' save slots')));if(runningTitle===g.title)pills.prepend(el('span','pill ok live','Playing'));showDetailTab('backup');}
+function detailHeader(g){editorProfilesRender();renderSlotCards(g);loadGameSettings(g);loadSync(g);const art=coverFor(g);art.id='detailArt';art.classList.add('gameart');$('detailArt').replaceWith(art);const pills=$('detailPills');pills.replaceChildren();const state=el('span','pill'+(g.installed?' ok':' warn'),g.installed?'Installed':'Saves only');pills.append(state,el('span','pill',g.slots.length+(g.slots.length===1?' save slot':' save slots')));if(runningTitle===g.title)pills.prepend(el('span','pill ok live','Playing'));showDetailTab('backup');}
 $('storageRefresh').addEventListener('click',loadStorage);
 for(let h=0;h<24;h++){const o=document.createElement('option');o.value=String(h);o.textContent=String(h).padStart(2,'0')+':00';$('scheduleHour').append(o);}
 $('scheduleHour').addEventListener('change',async()=>{try{const r=await api('/api/schedule',{hour:$('scheduleHour').value});notify(r.message);}catch(e){notify(e.message,true);}});
@@ -819,45 +1237,186 @@ async function loadLinks(){const box=$('linkRows');let r;try{r=await api('/api/c
   row.append(el('strong','',p.name||('Profile '+p.user)),el('span','subtitle','is the same person as'),select);box.append(row);}}
 $('linkRefresh').addEventListener('click',loadLinks);
 $('backupAll').addEventListener('click',async()=>{const r=await operation('Starting Back up all games…',()=>api('/api/backup-all-start',currentUser?{user:currentUser}:{}));if(r){pollBatch.wasRunning=true;pollBatch();}});
+let historyRows=[],historyFile='',historyFilter='all',historyRequest=0;
+function archiveContext(a){return {user:a.user,title:a.title,slot:a.slot,sha256:a.sha256};}
+function archiveGame(a){
+ const g=items.find(x=>x.user===a.user&&x.title===a.title);
+ return g||{title:a.title,name:a.name||a.title,user:a.user,slot:a.slot};
+}
+function archiveLabel(a){
+ const scope=a.slot_count?a.slot_count+(a.slot_count===1?' slot':' slots'):slotName(a.slot);
+ return scope+(a.uploaded?' · Uploaded':' · This PS5')+(!currentUser?' · '+profileName(a.user):'');
+}
+function selectBackup(a,scroll=false){
+ historyFile=a.file;
+ for(const b of $('historyList').querySelectorAll('.history-row'))b.setAttribute('aria-pressed',String(b.dataset.file===historyFile));
+ const panel=$('historyDetail'),g=archiveGame(a);
+ panel.replaceChildren();panel.classList.remove('hidden');
+ const heading=el('h2','',g.name),note=el('div','archive-status','Local copy available');
+ const list=el('dl','archive-meta');
+ const fields=[...(!currentUser?[['Profile',profileName(a.user)]]:[]),['Backed up',dayLabel(a.created)+', '+clockLabel(a.created)],['Save slots',a.slot_count?String(a.slot_count):slotName(a.slot)],['Size',sizeText(a.size)],['Destination',a.uploaded?'PS5 + cloud':'This PS5'],['On close',shortPolicy(g.on_close)]];
+ for(const [key,value] of fields)list.append(el('dt','',key),el('dd','',value));
+ const more=el('button','primary history-more','View backup'),tools=el('div','history-actions hidden');tools.id='historyActions';
+ more.type='button';more.setAttribute('aria-expanded','false');more.setAttribute('aria-controls',tools.id);
+ more.addEventListener('click',()=>{const shown=!tools.classList.toggle('hidden');more.setAttribute('aria-expanded',String(shown));more.textContent=shown?'Hide backup actions':'View backup';});
+ const add=(label,fn,cls='ghost')=>{const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);tools.append(b);return b;};
+ tools.append(el('small','caption',g.title+' · '+profileName(a.user)));
+ if(g.summary)add('Manage saves',()=>openGame(g).catch(e=>notify(e.message,true)));
+ add('Download to PC',()=>downloadPC(archiveContext(a),a.file,true));
+ const usb=add('Copy to USB',()=>copyToUsb('backup',a.file));usb.dataset.usb='1';usb.classList.toggle('hidden',!usbDrives.length);
+ if(!a.uploaded){
+  if(cloudConfigured){const upload=add('Upload this backup',()=>startUpload(a.file));upload.dataset.upload='true';upload.disabled=backgroundRunning;}
+  else add('Connect cloud storage',()=>view('settings'));
+ }
+ if(a.slot==='WholeGame')add('Restore to PS5',()=>requestRestore(archiveContext(a),a.file,true,g.name,a.created),'danger');
+ panel.append(coverFor(g,true),heading,note,list,more,tools);
+ if(scroll&&matchMedia('(max-width: 760px)').matches)panel.scrollIntoView({block:'nearest'});
+}
+function renderHistory(){
+ const box=$('historyList'),q=$('historySearch').value.trim().toLocaleLowerCase();box.replaceChildren();
+ const archiveRows=historyRows.filter(a=>{
+  if((historyFilter==='sent'&&!a.uploaded)||(historyFilter==='local'&&a.uploaded))return false;
+  const g=archiveGame(a);return !q||[g.name,g.original_name,g.title].join(' ').toLocaleLowerCase().includes(q);
+ });
+ if(!archiveRows.length){
+  box.append(el('p','empty',historyRows.length?'No backups match your search and filter.':'No local backups for this profile yet. Open a game and choose Back up to save a copy.'));
+  $('historyDetail').classList.add('hidden');$('historyDetail').replaceChildren();historyFile='';return;
+ }
+ let previousDay='';
+ const fragment=document.createDocumentFragment();
+ for(const a of archiveRows){
+  const day=dayLabel(a.created);
+  if(day!==previousDay){fragment.append(el('h2','day-heading',day));previousDay=day;}
+  const g=archiveGame(a),b=el('button','history-row'),title=el('span','entry-name');
+  b.type='button';b.dataset.file=a.file;title.append(el('strong','',g.name),el('small','',archiveLabel(a)));
+  b.append(el('span','entry-time',clockLabel(a.created)),el('span','entry-dot'),coverFor(g),title,el('span','entry-size',sizeText(a.size)));
+  b.addEventListener('click',()=>selectBackup(a,true));fragment.append(b);
+ }
+ box.append(fragment);
+ selectBackup(archiveRows.find(a=>a.file===historyFile)||archiveRows[0]);
+}
+for(const b of document.querySelectorAll('[data-history]'))b.addEventListener('click',()=>{
+ historyFilter=b.dataset.history;
+ for(const other of document.querySelectorAll('[data-history]'))other.setAttribute('aria-pressed',String(b===other));
+ renderHistory();
+});
+$('historySearch').addEventListener('input',renderHistory);
 async function loadQueue(){
- try {const result=await api('/api/queue');const mine=result.items.filter(inProfile),others=result.items.length-mine.length;$('statQueue').textContent=String(mine.length);$('queuecount').textContent=mine.length+' pending'+(others?' · '+others+' from other profiles':'');$('sync').textContent='Upload all queued backups ('+result.count+') ↗';$('sync').dataset.unsupported=String(result.count===0);$('sync').disabled=busy||versionLoading||result.count===0;$('syncAll').disabled=$('sync').disabled;$('queueitems').replaceChildren();
-  if(!mine.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Nothing waiting to upload for this profile.';$('queueitems').append(empty);}
-  for(const item of mine){const row=document.createElement('div');row.className='version';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=item.name;const detail=document.createElement('small');detail.textContent=snapshotDate(item.created)+' · '+slotName(item.slot)+' · '+(item.valid?'Ready to upload':'Identity missing or invalid');info.append(title,detail);const actions=document.createElement('div');actions.className='actions';actions.style.flexWrap='wrap';
-   const upload=document.createElement('button');upload.textContent='Upload this ↑';upload.dataset.upload='true';upload.disabled=!item.valid||backgroundRunning;upload.dataset.unsupported=String(!item.valid);upload.addEventListener('click',()=>startUpload(item.file));actions.append(upload);
-   if(item.valid){const download=document.createElement('button');download.className='ghost';download.textContent='Download to PC ↓';download.addEventListener('click',()=>downloadPC(item,item.file,true));actions.append(download);const usb=document.createElement('button');usb.className='ghost';usb.textContent='Copy to USB';usb.dataset.usb='1';usb.classList.toggle('hidden',!usbDrives.length);usb.addEventListener('click',()=>copyToUsb('backup',item.file));actions.append(usb);if(item.slot==='WholeGame'){const restore=document.createElement('button');restore.className='danger';restore.textContent='Restore to PS5';restore.addEventListener('click',()=>requestRestore({user:item.user,title:item.title,slot:item.slot},item.file,true,item.name,item.created));actions.append(restore);}}
-   row.append(info,actions);$('queueitems').append(row);
+ const request=++historyRequest,user=currentUser;
+ try{
+  const page=await api('/api/history'+(user?'?'+new URLSearchParams({user}):''));
+  if(request!==historyRequest||user!==currentUser)return;
+  historyRows=page.items.filter(inProfile).sort((a,b)=>b.created-a.created||a.file.localeCompare(b.file));
+  $('queuecount').textContent=historyRows.length+(historyRows.length===1?' backup':' backups');
+  $('sync').textContent=cloudConfigured?'Upload all profiles ('+page.total_pending+')':'Connect cloud';
+  $('sync').dataset.unsupported=String(cloudConfigured&&page.total_pending===0);
+  $('sync').disabled=busy||versionLoading||backgroundRunning||$('sync').dataset.unsupported==='true';
+  $('historyNote').classList.toggle('hidden',!page.unreadable);
+  $('historyNote').textContent=page.unreadable+' local archive(s) could not be identified. Check Activity before removing any files.';
+  if(activeView==='uploads')renderHistory();
+ }catch(e){
+  if(request!==historyRequest)return;
+  $('historyNote').textContent='History could not be refreshed. '+e.message;$('historyNote').classList.remove('hidden');notify(e.message,true);
+ }
+}
+let libraryRequest=0,detailRequest=0;
+async function gamePages(user){
+ const rows=[],keys=new Set();let offset=0,total;
+ for(;;){
+  const query=new URLSearchParams({summary:'1',offset,limit:48});if(user)query.set('user',user);
+  const result=await api('/api/games?'+query);
+  if(total===undefined)total=result.total;
+  if(!Number.isSafeInteger(total)||total<0||result.total!==total||result.offset!==offset||result.games.length!==result.count||offset+result.count>total)throw Error('The library changed during loading. Refresh to try again.');
+  for(const game of result.games){
+   const key=game.user+'/'+game.title;
+   if(!game.summary||(user&&game.user!==user)||keys.has(key))throw Error('Unexpected game list. Refresh to try again.');
+   keys.add(key);rows.push(game);
   }
- }catch(e){notify(e.message,true);}
+  offset+=result.count;
+  if(!result.truncated&&offset===total)return rows;
+  if(!result.truncated||!result.count||offset>=total)throw Error('The game list is incomplete. Refresh to try again.');
+ }
+}
+async function gameDetails(user,title){
+ const page=await api('/api/games?'+new URLSearchParams({user,title}));
+ if(page.truncated||page.total!==1||!page.games.length||page.games.length!==page.games[0].slot_count||page.games.some(s=>s.summary||s.user!==user||s.title!==title))throw Error('The requested save slots are unavailable. Refresh your games.');
+ return {...page.games[0],slots:page.games};
 }
 async function loadGames(){
- const result=await api('/api/games');items=result.games;const groups=new Map();
- for(const s of items.filter(inProfile)){const key=s.user+'/'+s.title;if(!groups.has(key))groups.set(key,{...s,slots:[]});groups.get(key).slots.push(s);}
- const grid=$('gamegrid');grid.replaceChildren();
- if(!groups.size){grid.classList.remove('grid');grid.classList.add('empty');grid.textContent=currentUser?'No saves for '+profileName(currentUser)+' yet. Start a game on this profile once to create its save.':'No PS5 saves found. Start a game once to create its save.';return;}
- grid.classList.remove('empty');grid.classList.add('grid');
- /* A game whose name is only its ID has no installed app data on this console. */
- const games=[...groups.values()].map(g=>({...g,installed:typeof g.installed==='boolean'?g.installed:g.name!==g.title})).sort((a,b)=>(b.installed-a.installed)||a.name.localeCompare(b.name));
- for(const g of games){
-  const supported=g.slots.some(s=>s.supported);const card=document.createElement('article');card.className='game';card.dataset.title=g.title;card.style.setProperty('--i',String(Math.min(grid.children.length,20)));
-  const art=document.createElement('div');art.className='art generic';art.style.cssText='height:180px;padding:0;display:grid;place-items:center;';
-  const fallback=document.createElement('div');fallback.className='arttitle';fallback.textContent=g.name;fallback.style.cssText='font-size:20px;padding:20px;text-align:center;grid-area:1/1;';art.append(fallback);
-  if(g.icon){const image=document.createElement('img');image.src=g.icon;image.alt=g.name;image.loading='lazy';image.style.cssText='width:100%;height:180px;object-fit:contain;background:#13131b;position:relative;z-index:2;grid-area:1/1;';image.addEventListener('error',()=>image.remove());art.append(image);}
-  const pills=document.createElement('div');pills.className='pills';const state=document.createElement('span');state.className='pill'+(g.installed?' ok':' warn');state.textContent=g.installed?'Installed':'Saves only';pills.append(state);art.append(pills);
-  const body=document.createElement('div');body.className='gamebody';const h=document.createElement('h3');h.textContent=g.name;h.style.cssText='min-height:48px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;';
-  const id=document.createElement('div');id.className='id';id.textContent=g.title;
-  const summary=document.createElement('div');summary.className='subtitle';summary.style.marginTop='12px';summary.textContent=g.slots.length+(g.slots.length===1?' save slot':' save slots');
-  const footer=document.createElement('div');footer.className='cardfooter';const text=document.createElement('span');text.className='muted';text.textContent=!supported?'Not supported yet':g.installed?'Back up or share':'Game not installed · saves only';
-  card.dataset.search=(g.name+' '+g.title).toLowerCase();
-  const button=document.createElement('button');button.textContent=supported?'Manage saves →':'Not enabled yet';button.disabled=!supported;button.dataset.unsupported=String(!supported);button.addEventListener('click',()=>openGame(g));
-  footer.append(text,button);body.append(h,id,summary,footer);card.append(art,body);grid.append(card);
+ const request=++libraryRequest,user=currentUser;
+ const loaded=await gamePages(user);
+ if(request!==libraryRequest||user!==currentUser)return;
+ items=loaded;
+ if(selected){
+  const matching=items.find(g=>g.user===selected.user&&g.title===selected.title);
+  if(matching){
+   for(const k of ['name','custom_name','original_name','last_backup','uploaded','on_close'])selected[k]=matching[k];
+   $('gamename').textContent=selected.name;$('gamePolicy').textContent=gameStatus(selected);
+  }
  }
- filterGames();$('statGames').textContent=String(games.length);markRunning();
- if(result.truncated)notify('Some additional save data is omitted from this view. Supported games remain visible.');
+ const rows=$('gameRows');rows.replaceChildren();
+ const games=items.slice().sort((a,b)=>(b.installed-a.installed)||a.name.localeCompare(b.name)||a.title.localeCompare(b.title));
+ const frag=document.createDocumentFragment();
+ for(const g of games){
+  const row=el('tr','save-row'),first=el('th'),button=el('button','open-game');
+  first.scope='row';row.dataset.title=g.title;
+  row.dataset.search=[g.name,g.original_name,g.title,profileName(g.user)].join(' ').toLocaleLowerCase();
+  row.dataset.backed=String(g.last_backup>0);row.dataset.installed=String(!!g.installed);
+  button.type='button';button.dataset.unsupported=String(!g.supported);button.disabled=!g.supported;
+  button.title='Manage saves for '+g.name+' · '+g.title;
+  const name=el('span','row-name',g.name);
+  const labels=el('span','row-title');labels.append(name);if(!currentUser)labels.append(el('small','row-owner',profileName(g.user)));
+  button.append(coverFor(g),labels,el('span','row-flag hidden','Playing'));
+  button.addEventListener('click',()=>openGame(g).catch(e=>notify(e.message,true)));
+  row.addEventListener('click',e=>{if(!button.contains(e.target))button.click();});
+  first.append(button);
+  const slots=el('td','slot-total',String(g.slot_count));slots.setAttribute('aria-label',g.slot_count+' save slots');
+  const date=el('td','row-date'+(g.last_backup?'':' missing'));
+  date.append(el('span','date-dot'),el('span','date-value',g.last_backup?compactDate(g.last_backup):'No backup'));
+  date.title=backupDescription(g);
+  const where=el('td','row-location',!g.last_backup?'—':g.uploaded?'PS5 + cloud':'This PS5');
+  where.title=backupDescription(g);
+  const close=el('td','row-policy',shortPolicy(g.on_close));close.title=closeDescription(g.on_close);
+  const arrow=el('td','row-chevron','›');arrow.setAttribute('aria-hidden','true');
+  row.append(first,slots,date,where,close,arrow);frag.append(row);
+ }
+ rows.append(frag);
+ const latest=games.reduce((max,g)=>Math.max(max,Number(g.last_backup)||0),0);
+ $('lastLocal').textContent=latest?'Last local backup '+compactDate(latest,true):'No local backups';
+ $('lastLocal').title=latest?snapshotDate(latest):'No backups retained on this PS5';
+ filterGames();markRunning();
+ if(activeView==='uploads')renderHistory();
 }
-function filterGames(){const q=$('gameSearch').value.trim().toLowerCase();for(const card of $('gamegrid').querySelectorAll('article.game'))card.classList.toggle('hidden',!!q&&!card.dataset.search.includes(q));}
+let gameFilter='all';
+function filterGames(){
+ const q=$('gameSearch').value.trim().toLocaleLowerCase();let shown=0;
+ for(const row of $('gameRows').rows){
+  const show=(!q||row.dataset.search.includes(q))&&(gameFilter==='all'||(gameFilter==='none'?row.dataset.backed==='false':row.dataset.installed==='false'));
+  row.classList.toggle('hidden',!show);if(show)shown++;
+ }
+ $('statGames').textContent=(shown===items.length?String(shown):shown+' of '+items.length)+(items.length===1?' title':' titles');
+ $('libraryEmpty').classList.toggle('hidden',shown!==0);
+ $('libraryEmpty').textContent=items.length?'No games match your search and filter.':currentUser?'No PS5 saves for '+profileName(currentUser)+' yet. Start a game to create a save.':'No PS5 saves found.';
+}
+for(const b of document.querySelectorAll('[data-filter]'))b.addEventListener('click',()=>{
+ gameFilter=b.dataset.filter;
+ for(const other of document.querySelectorAll('[data-filter]'))other.setAttribute('aria-pressed',String(b===other));
+ filterGames();
+});
+$('gameRows').addEventListener('keydown',e=>{
+ if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+ const buttons=[...$('gameRows').querySelectorAll('tr:not(.hidden) .open-game:enabled')],at=buttons.indexOf(e.target);
+ if(at<0)return;
+ const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:at+(e.key==='ArrowDown'?1:-1);
+ e.preventDefault();if(buttons[next])buttons[next].focus();
+});
 $('gameSearch').addEventListener('input',filterGames);
 function params(){return {user:selected.user,title:selected.title,slot:$('slots').value};}
-async function openGame(g){selected=g;sharedCandidate=null;if(lab.game!==g.user+'/'+g.title)labReset(g);$('shareClosed').checked=false;$('shareConfirm').checked=false;$('shareFile').value='';$('shareStatus').textContent='';$('shareFix').classList.add('hidden');renderShareSlots(g);$('shareSkip').checked=false;$('shareCreate').checked=true;$('shareNotInstalled').checked=!g.installed;$('shareAllowVersion').checked=false;$('gamename').textContent=g.name;$('gameid').textContent=g.title;$('gameuser').textContent='Profile: '+profileName(g.user);$('gameuser').title='PS5 profile ID '+g.user;detailHeader(g);$('closed').checked=false;$('slots').replaceChildren();const supported=g.slots.filter(s=>s.supported);if(supported.length){const option=document.createElement('option');option.value='WholeGame';option.textContent=slotName('WholeGame');$('slots').append(option);}for(const s of supported.filter(s=>g.title==='PPSA02433'&&['PlayerSaveSlot0Save','PlayerSaveProfileSaveData'].includes(s.slot))){const option=document.createElement('option');option.value=s.slot;option.textContent=slotName(s.slot);$('slots').append(option);}shareButtons();view('detail');$('versioncount').textContent='Load on demand';$('versions').innerHTML='<div class="info">Choose Refresh versions to load cloud history. Sharing above works locally without waiting for your cloud provider.</div>';if(dashboardFirmware!=='11.40')await loadBackups();}
+async function openGame(g){
+ const request=++detailRequest;
+ if(g.summary)g=await gameDetails(g.user,g.title);
+ if(request!==detailRequest||!inProfile(g))throw Error('Profile changed. Choose a game again.');
+ $('gamePolicy').textContent=gameStatus(g);selected=g;sharedCandidate=null;if(lab.game!==g.user+'/'+g.title)labReset(g);$('shareClosed').checked=false;$('shareConfirm').checked=false;$('shareFile').value='';$('shareStatus').textContent='';$('shareFix').classList.add('hidden');renderShareSlots(g);$('shareSkip').checked=false;$('shareCreate').checked=true;$('shareNotInstalled').checked=!g.installed;$('shareAllowVersion').checked=false;$('gamename').textContent=g.name;$('gameid').textContent=g.title;$('gameuser').textContent='Profile: '+profileName(g.user);$('gameuser').title='PS5 profile ID '+g.user;detailHeader(g);$('closed').checked=false;$('slots').replaceChildren();const supported=g.slots.filter(s=>s.supported);if(supported.length){const option=document.createElement('option');option.value='WholeGame';option.textContent=slotName('WholeGame');$('slots').append(option);}for(const s of supported.filter(s=>g.title==='PPSA02433'&&['PlayerSaveSlot0Save','PlayerSaveProfileSaveData'].includes(s.slot))){const option=document.createElement('option');option.value=s.slot;option.textContent=slotName(s.slot);$('slots').append(option);}shareButtons();view('detail');$('versioncount').textContent='Load on demand';$('versions').innerHTML='<div class="info">Choose Refresh versions to load cloud history. Sharing above works locally without waiting for your cloud provider.</div>';if(dashboardFirmware!=='11.40')await loadBackups();}
 async function loadBackups(force=false){
  if(dashboardFirmware!=='11.40'&&!preferences.compact_backups){$('versioncount').textContent='Compact backups available';$('versions').innerHTML='<div class="info">Enable Compact cloud backups in settings for whole-game backup/history on this firmware, or use Share saves above. Encrypted restore is only available on 11.40.</div>';return;}
  if(!selected)return;$('versions').replaceChildren();const loading=document.createElement('div');loading.className='empty loading';loading.textContent='Checking cloud versions…';$('versions').append(loading);
@@ -893,15 +1452,15 @@ async function watchLog(){if(logWatching)return;logWatching=true;try{while(activ
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&activeView==='activity')watchLog();});
 $('activityFilter').addEventListener('change',renderActivity);$('activitySearch').addEventListener('input',renderActivity);
 $('downloadLog').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([recentLog],{type:'text/plain'}));const link=document.createElement('a');link.href=url;link.download='pscloud-recent-activity.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-$('preferencesform').addEventListener('submit',async e=>{e.preventDefault();if($('keepLatestLocal').checked&&!preferences.local_keep_latest&&!confirm('Remove older uploaded local backup archives and keep the latest per game/user/save group? Pending uploads, downloads and restore rollback are preserved.'))return;const r=await operation('Saving your preferences…',()=>api('/api/preferences',{auto_upload:$('autoUpload').checked?'1':'0',activity_refresh:'1',local_keep_latest:$('keepLatestLocal').checked?'1':'0',compact_backups:$('compactBackups').checked?'1':'0',game_close_backup:$('gameCloseBackup').checked?'1':'0'}));if(r)await loadPreferences();});
+$('preferencesform').addEventListener('submit',async e=>{e.preventDefault();if($('keepLatestLocal').checked&&!preferences.local_keep_latest&&!confirm('Remove older uploaded local backup archives and keep the latest per game/user/save group? Pending uploads, downloads and restore rollback are preserved.'))return;const r=await operation('Saving your preferences…',()=>api('/api/preferences',{auto_upload:$('autoUpload').checked?'1':'0',activity_refresh:'1',local_keep_latest:$('keepLatestLocal').checked?'1':'0',compact_backups:$('compactBackups').checked?'1':'0',game_close_backup:$('gameCloseBackup').checked?'1':'0'}));if(r){await loadPreferences();await loadGames();}});
 $('testCloud').addEventListener('click',async()=>{const saved=await api('/api/state');const r=await operation('Testing the saved cloud connection…',()=>api('/api/connect',{url:saved.url,username:saved.username,password:''}));if(r)await state();});
 document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>view(b.dataset.view)));$('cloudbadge').addEventListener('click',()=>view('settings'));$('back').addEventListener('click',()=>view('library'));$('refreshGames').addEventListener('click',()=>loadGames().catch(e=>notify(e.message,true)));$('refreshBackups').addEventListener('click',()=>loadBackups(true));$('slots').addEventListener('change',()=>loadBackups());$('refreshLog').addEventListener('click',loadLog);
 $('cloudform').addEventListener('submit',async e=>{e.preventDefault();const r=await operation('Checking WebDAV credentials…',()=>api('/api/connect',Object.fromEntries(new FormData(e.target))));$('password').value='';await state();});
-$('sync').addEventListener('click',()=>startUpload());
+$('sync').addEventListener('click',()=>{if(cloudConfigured)startUpload();else view('settings');});
 $('refreshQueue').addEventListener('click',loadQueue);
 $('importPC').addEventListener('click',async()=>{const file=$('pcfile').files[0];if(!file){notify('Choose a PSCloud ZIP first.',true);return;}if($('slots').value!=='WholeGame'){notify('Select Whole game before importing its ZIP.',true);return;}if(file.size>512*1024*1024){notify('The ZIP exceeds the 512 MiB limit.',true);return;}const context=params();const check=await operation('Checking the ZIP for an existing identical version…',()=>sendPCImport(file,context,'check'));if(!check)return;if(check.duplicate){duplicateImport={file,context,check};$('duplicateDetails').textContent=snapshotDate(check.created)+' · '+slotName(context.slot)+'. Replace keeps its filename and snapshot date, and queues an overwrite of that cloud copy; separate creates a new version.';duplicateModal.classList.remove('hidden');}else{const r=await operation('Validating and queuing the new PC backup…',()=>sendPCImport(file,context,'new',check));if(r){$('pcfile').value='';await loadQueue();view('library');}}});
-$('backup').addEventListener('click',async()=>{if(!$('closed').checked){notify('Close the game, then tick the confirmation.',true);return;}const r=await operation(preferences.auto_upload?'Backing up this game and starting its background upload…':'Checking for changes and saving to the local queue…',()=>api('/api/backup-start',{...params(),closed:'yes'}));if(r&&r.background){backgroundRunning=true;setControls();monitorTransfer();await pollTransfer();}await loadQueue();if(r&&!r.background&&preferences.auto_upload)await loadBackups();});
-$('cancelRestore').addEventListener('click',()=>$('restoremodal').classList.add('hidden'));$('restoreconfirm').addEventListener('change',()=>$('confirmRestore').disabled=!$('restoreconfirm').checked);$('confirmRestore').addEventListener('click',async()=>{if(!$('restoreconfirm').checked)return;$('restoremodal').classList.add('hidden');await operation('Validating the backup, preserving rollback and restoring to PS5…',()=>api(restoreLocal?'/api/restore-local':'/api/restore',{...restoreSelection,file:restoreFile,closed:'yes',confirm:'yes',skip_identical:'yes'}));await loadQueue();});
+$('backup').addEventListener('click',async()=>{if(!$('closed').checked){notify('Close the game, then tick the confirmation.',true);return;}const r=await operation(preferences.auto_upload?'Backing up this game and starting its background upload…':'Checking for changes and saving to the local queue…',()=>api('/api/backup-start',{...params(),closed:'yes'}));if(r&&r.background){backgroundRunning=true;setControls();monitorTransfer();await pollTransfer();}await loadQueue();if(r&&!r.background){await loadGames();if(preferences.auto_upload)await loadBackups();}});
+$('cancelRestore').addEventListener('click',()=>$('restoremodal').classList.add('hidden'));$('restoreconfirm').addEventListener('change',()=>$('confirmRestore').disabled=!$('restoreconfirm').checked);$('confirmRestore').addEventListener('click',async()=>{if(!$('restoreconfirm').checked)return;$('restoremodal').classList.add('hidden');await operation('Validating the backup, preserving rollback and restoring to PS5…',async()=>{await gameClosedCheck();return api(restoreLocal?'/api/restore-local':'/api/restore',{...restoreSelection,file:restoreFile,closed:'yes',confirm:'yes',skip_identical:'yes'});});await loadQueue();});
 async function bootstrap(){try{let h=null;try{h=await api('/api/health');}catch{/* Some embedded browsers block health URLs. Core loading must still work. */}if(h&&h.busy&&!h.background_upload){let last='';try{const lines=((await api('/api/log')).log||'').split('\n').filter(Boolean);last=(lines[lines.length-1]||'').replace(/^\S+ \S+ \S+ /,'').slice(0,160);}catch{}$('busynote').textContent='PSCloud is completing an operation; your saves are safe and this page loads automatically when it finishes.'+(last?' Latest: '+last:'');$('busynote').classList.remove('hidden');setTimeout(()=>{if(!document.hidden)bootstrap();},1500);return;}$('busynote').classList.add('hidden');await state();await loadPreferences();await loadProfiles();await loadGames();await restorePlace();loadRunning();pollBatch();await loadQueue();await pollTransfer();}catch(e){notify(e.message,true);}}
 /* FPS readout badge: shown on every page while the readout is on. */
 const fps={timer:null};

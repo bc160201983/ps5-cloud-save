@@ -23,9 +23,9 @@ backup: pscloud-backup.elf
 dashboard: pscloud-dashboard.elf
 share: pscloud-share.elf pscloud-share-game.elf
 pscloud-share-game.elf: share-game.c backup.c common/sharing.c common/sharing.h common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c common/savemeta.c common/appmeta.c common/slotcreate.c common/slotcreate.h sqlite3.o
-	$(CC) -O2 -Wall -Wextra -Werror -DPSCLOUD_BACKUP_EMBEDDED $$($(CURL_CONFIG) --cflags) -I$(SQLITE_DIR) -o $@ share-game.c backup.c common/sharing.c common/slotcreate.c sqlite3.o common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c common/savemeta.c common/appmeta.c $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh
+	$(CC) -O2 -Wall -Wextra -Werror -DPSCLOUD_BACKUP_EMBEDDED $$($(CURL_CONFIG) --cflags) -I$(SQLITE_DIR) -o $@ share-game.c backup.c common/sharing.c common/slotcreate.c sqlite3.o common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c common/savemeta.c common/appmeta.c $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh -lSceSystemService
 pscloud-share.elf: share.c backup.c common/portable.c common/portable.h common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c common/savemeta.c
-	$(CC) -O2 -Wall -Wextra -Werror -DPSCLOUD_BACKUP_EMBEDDED $$($(CURL_CONFIG) --cflags) -o $@ share.c backup.c common/portable.c common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c common/savemeta.c $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh
+	$(CC) -O2 -Wall -Wextra -Werror -DPSCLOUD_BACKUP_EMBEDDED $$($(CURL_CONFIG) --cflags) -o $@ share.c backup.c common/portable.c common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c common/savemeta.c $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh -lSceSystemService
 ui.h: ui.html ../VERSION ../tools/embed_ui.py
 	python3 ../tools/embed_ui.py ui.html ui.h ../VERSION
 # The SDK's trusted certificate bundle, built into the dashboard for HTTPS (updates, cloud).
@@ -33,8 +33,8 @@ CA_BUNDLE ?= $(firstword $(shell find $(PS5_PAYLOAD_SDK) -name ca-bundle.crt 2>/
 ca.h: ../tools/embed_file.py
 	@test -n "$(CA_BUNDLE)" || { echo "The SDK's ca-bundle.crt was not found"; exit 1; }
 	python3 ../tools/embed_file.py "$(CA_BUNDLE)" ca.h pscloud_ca_bundle
-pscloud-dashboard.elf: dashboard.c ui.h ca.h common/update.c common/update.h backup.c download.c ../src/worker.c common/managed.c common/managed.h common/mount.c common/restore.c common/zip.c common/log.c common/cloud.c common/snapshot.c common/appmeta.c common/appmeta.h common/bundle.c common/bundle.h common/savemeta.c common/savemeta.h common/google.c common/google.h common/transfer.h common/sharing.c common/sharing.h common/slotcreate.c common/slotcreate.h sqlite3.o common/livemem.c common/livemem.h
-	$(CC) -O2 -Wall -Wextra -Werror -DPSCLOUD_BACKUP_EMBEDDED -DPSCLOUD_DOWNLOAD_EMBEDDED -DPSCLOUD_EMBEDDED $$($(CURL_CONFIG) --cflags) -I$(SQLITE_DIR) -o $@ dashboard.c backup.c download.c ../src/worker.c common/managed.c common/mount.c common/restore.c common/zip.c common/log.c common/cloud.c common/snapshot.c common/appmeta.c common/bundle.c common/savemeta.c common/google.c common/sharing.c common/livemem.c common/slotcreate.c common/update.c sqlite3.o $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh -lSceSystemService -lpthread
+pscloud-dashboard.elf: dashboard.c common/library.c common/library.h ui.h ca.h common/update.c common/update.h backup.c download.c ../src/worker.c common/managed.c common/managed.h common/mount.c common/restore.c common/zip.c common/log.c common/cloud.c common/snapshot.c common/appmeta.c common/appmeta.h common/bundle.c common/bundle.h common/savemeta.c common/savemeta.h common/google.c common/google.h common/transfer.h common/sharing.c common/sharing.h common/slotcreate.c common/slotcreate.h sqlite3.o common/livemem.c common/livemem.h
+	$(CC) -O2 -Wall -Wextra -Werror -DPSCLOUD_BACKUP_EMBEDDED -DPSCLOUD_DOWNLOAD_EMBEDDED -DPSCLOUD_EMBEDDED $$($(CURL_CONFIG) --cflags) -I$(SQLITE_DIR) -o $@ dashboard.c common/library.c backup.c download.c ../src/worker.c common/managed.c common/mount.c common/restore.c common/zip.c common/log.c common/cloud.c common/snapshot.c common/appmeta.c common/bundle.c common/savemeta.c common/google.c common/sharing.c common/livemem.c common/slotcreate.c common/update.c sqlite3.o $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh -lSceSystemService -lpthread
 # Test only: makes and reopens a new save container inside /data/pscloud/create-test.
 createtest: pscloud-create-test.elf
 pscloud-create-test.elf: create-test.c common/mount.c common/mount.h common/log.c common/appmeta.c common/appmeta.h common/restore.c common/zip.c common/snapshot.c
@@ -54,7 +54,7 @@ pscloud-vmmap.elf: vmmap-probe.c
 pscloud-memdump.elf: memdump.c
 	$(CC) -O2 -Wall -Wextra -Werror -o $@ memdump.c -lkernel
 pscloud-backup.elf: backup.c common/mount.c common/mount.h common/restore.c common/zip.c common/log.c common/snapshot.c
-	$(CC) -O2 -Wall -Wextra -Werror $$($(CURL_CONFIG) --cflags) -o $@ backup.c common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh
+	$(CC) -O2 -Wall -Wextra -Werror $$($(CURL_CONFIG) --cflags) -o $@ backup.c common/mount.c common/restore.c common/zip.c common/log.c common/snapshot.c $$($(CURL_CONFIG) --static-libs) -lkernel -lSceFsInternalForVsh -lSceSystemService
 pscloud-download.elf: download.c common/cloud.c common/restore.c common/log.c common/restore.h common/cloud.h common/snapshot.c
 	$(CC) -O2 -Wall -Wextra -Werror $$($(CURL_CONFIG) --cflags) -o $@ download.c common/cloud.c common/restore.c common/log.c common/snapshot.c $$($(CURL_CONFIG) --static-libs)
 pscloud-restore.elf: restore.c common/restore.c common/zip.c common/log.c common/restore.h common/snapshot.c

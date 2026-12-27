@@ -30,7 +30,7 @@
 #include <ps5/kernel.h>
 #endif
 #include <stdarg.h>
-#define SLOTS 128
+#define SLOTS PSCLOUD_SHARE_SLOTS
 #define FILES 4096
 /* Save operations are serialized by the caller, so one shared reason buffer suffices. */
 static char share_error[200];
@@ -212,7 +212,9 @@ static int extract_payload(int dir,const struct entry *archive) {
             close(target);target=next;if(bad)break;
         }} else last=name;
         if(!bad)bad=write_bytes(target,last,files[i].data,files[i].size);
-        int fd=bad?-1:openat(target,last,O_RDONLY|O_NOFOLLOW);char hash[65],expected[65];
+        /* This file was just created in the staged copy. Metadata changes
+         * must be flushed with a writable descriptor (also required on MSYS). */
+        int fd=bad?-1:openat(target,last,O_RDWR|O_NOFOLLOW);char hash[65],expected[65];
         if(fd<0)bad=1;
         if(fd>=0) {if(fchown(fd,attributes[i].st_uid,attributes[i].st_gid)||fchmod(fd,attributes[i].st_mode&0777)||fsync(fd)||pscloud_file_hash(fd,hash)||digest(files[i].data,files[i].size,expected)||strcmp(hash,expected))bad=1;close(fd);}
         if(fsync(target))bad=1;
@@ -336,7 +338,8 @@ static int commit_run(int parent,int source,int stage,struct package *p,struct s
         snprintf(name,sizeof name,"before-%u.img",i);fd=openat(stage,name,O_RDONLY|O_NOFOLLOW);bad=fd<0||pscloud_file_hash(fd,hash)||strcmp(hash,baseline[i]);if(fd>=0)close(fd);if(bad)return -1;
     }
     /* Staging is slow; confirm again that no save is mounted before the point of no return. */
-    if(pscloud_no_foreign_mount())return -1;
+    const char *block=pscloud_restore_blocked(1);
+    if(block) {refuse("%s",block);return -1;}
     if(write_bytes(parent,".restore-active",(const unsigned char *)journal,(size_t)length)||fsync(parent))return -1;
     unsigned changed=0;int failed=0;
     for(unsigned i=0;i<p->count;i++) {
@@ -410,12 +413,19 @@ static int apply_into(int source,struct package *p,const char *into) {
 }
 int pscloud_share_game(const char *home,const char *root,const char *appmeta,const char *user,const char *title,int mode,const unsigned char *archive,size_t size,const struct pscloud_share_options *options,char published[128],char checksum[65]) {
     published[0]=0;checksum[0]=0;share_error[0]=0;
+    struct pscloud_share_result *outcome=options?options->result:NULL;
+    if(outcome)memset(outcome,0,sizeof *outcome);
+    struct pscloud_slot_batch batch={0};
     const char *only=options?options->only:NULL;int allow_version=options&&options->allow_version,skip_missing=options&&options->skip_missing;
     int create_missing=options&&options->create_missing,not_installed=options&&options->not_installed,uninstalled=0;
     const char *system_root=options&&options->system_root?options->system_root:"";char created[SLOTS][64];unsigned created_count=0;
     struct pscloud_snapshot identity={0};if(strlen(user)>=sizeof identity.user||strlen(title)>=sizeof identity.title)return -1;
     strcpy(identity.user,user);strcpy(identity.title,title);strcpy(identity.slot,"WholeGame");memset(identity.sha256,'0',64);
     if(!pscloud_snapshot_valid(&identity)||mode<0||mode>2)return -1;
+    if(mode==2) {
+        const char *block=pscloud_restore_blocked(0);
+        if(block) {refuse("%s",block);return -1;}
+    }
     unsigned fw=0x11400000U;
 #ifndef PSCLOUD_HOST_TEST
     fw=kernel_get_fw_version()&0xffff0000U;
@@ -451,12 +461,13 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
     if(lock>=0&&!flock(lock,LOCK_EX|LOCK_NB)&&pscloud_active_marker(parent)) {refuse("An interrupted PSCloud operation is still marked active; restart the PS5, then retry");goto done;}
     if(lock<0||flock(lock,LOCK_EX|LOCK_NB)||pscloud_active_marker(parent)||(!(mode==0&&options&&options->live)&&pscloud_no_foreign_mount())) {refuse("A save is mounted or another save operation is active; close the game and retry");goto done;}
     snprintf(path,sizeof path,"%s/%s/savedata_prospero/%s",home,user,title);source=pscloud_open_directory(path);
+    if(source<0&&mode&&create_missing&&errno!=ENOENT) {refuse("Could not verify the destination save directory");goto done;}
     if(source<0&&mode==1&&create_missing) {pscloud_log("INFO","No save of this game in this profile yet; all slots will be created when the save is written");result=0;goto done;}
     if(source<0&&mode==2&&create_missing) {
         for(unsigned i=0;i<p->count;i++) {
             const char *why="";struct pscloud_source_sys from={0};
             from.sfo=sys_file(&p->sys[i],"param.sfo",&from.sfo_size);from.keystone=sys_file(&p->sys[i],"keystone",&from.keystone_size);
-            if(pscloud_create_slot(home,system_root,root,user,title,p->slots[i],p->capacity[i],&from,&why)) {refuse("Slot %s could not be created: %s",p->slots[i],why);goto done;}
+            if(pscloud_create_slot(&batch,home,system_root,root,user,title,p->slots[i],p->capacity[i],&from,&why)) {refuse("Slot %s could not be created: %s",p->slots[i],why);goto done;}
             strcpy(created[created_count++],p->slots[i]);
         }
         source=pscloud_open_directory(path);
@@ -470,23 +481,34 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
         unsigned kept=0;
         for(unsigned i=0;i<p->count;i++) {
             char name[80];struct stat st;snprintf(name,sizeof name,"sdimg_%s",p->slots[i]);
-            if(fstatat(source,name,&st,AT_SYMLINK_NOFOLLOW)&&create_missing&&mode==2) {
-                const char *why="";struct pscloud_source_sys from={0};
-                from.sfo=sys_file(&p->sys[i],"param.sfo",&from.sfo_size);from.keystone=sys_file(&p->sys[i],"keystone",&from.keystone_size);
-                if(!pscloud_create_slot(home,system_root,root,user,title,p->slots[i],p->capacity[i],&from,&why))strcpy(created[created_count++],p->slots[i]);
-                else if(!skip_missing) {refuse("Slot %s could not be created: %s",p->slots[i],why);goto done;}
-                else pscloud_log("WARN","Slot %s not created (%s); skipped",p->slots[i],why);
-            }
-            else if(fstatat(source,name,&st,AT_SYMLINK_NOFOLLOW)&&create_missing) {pscloud_log("INFO","Slot %s will be created when the save is written",p->slots[i]);continue;}
             if(fstatat(source,name,&st,AT_SYMLINK_NOFOLLOW)) {
-                if(!skip_missing) {refuse("This profile has no save slot %s; play further to create it or skip missing slots",p->slots[i]);goto done;}
-                pscloud_log("WARN","Receiver has no slot %s; skipped by request",p->slots[i]);continue;
+                if(errno!=ENOENT) {refuse("Could not verify slot %s",p->slots[i]);goto done;}
+                if(create_missing&&mode==1) {
+                    pscloud_log("INFO","Slot %s will be created when the save is written",p->slots[i]);
+                    continue;
+                }
+                if(create_missing) {
+                    const char *why="";struct pscloud_source_sys from={0};
+                    from.sfo=sys_file(&p->sys[i],"param.sfo",&from.sfo_size);
+                    from.keystone=sys_file(&p->sys[i],"keystone",&from.keystone_size);
+                    if(pscloud_create_slot(&batch,home,system_root,root,user,title,p->slots[i],p->capacity[i],&from,&why)) {
+                        if(outcome)strcpy(outcome->errors[outcome->failed++],p->slots[i]);
+                        if(batch.stopped||!skip_missing) {refuse("Slot %s could not be created: %s",p->slots[i],why);goto done;}
+                        pscloud_log("WARN","Slot %s not created (%s)",p->slots[i],why);
+                        continue;
+                    }
+                    strcpy(created[created_count++],p->slots[i]);
+                } else {
+                    if(!skip_missing) {refuse("This profile has no save slot %s; play further to create it or skip missing slots",p->slots[i]);goto done;}
+                    if(outcome)strcpy(outcome->omitted[outcome->skipped++],p->slots[i]);
+                    pscloud_log("WARN","Receiver has no slot %s; skipped by request",p->slots[i]);continue;
+                }
             }
             if(kept!=i) {memcpy(p->slots[kept],p->slots[i],sizeof p->slots[0]);p->capacity[kept]=p->capacity[i];p->entries[kept+1]=p->entries[i+1];p->sys[kept]=p->sys[i];}
             kept++;
         }
-        if(!kept&&created_count==0&&create_missing) {pscloud_log("INFO","Every slot in this package is new here; they are created when the save is written");result=0;goto done;}
-        if(!kept) {refuse("None of the package save slots exist in this profile; play the game once to create a save");goto done;}
+        if(mode==1&&!kept&&create_missing) {pscloud_log("INFO","Every slot in this package is new here; they are created when the save is written");result=0;goto done;}
+        if(!kept) {refuse("None of the package save slots could be written. No slots were restored");goto done;}
         p->count=kept;
     }
     size_t total=0;
@@ -561,7 +583,11 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
         if(share>=0)close(share);
         free(verified);if(bad) {published[0]=0;goto done;}
     }
-    if(mode==2&&commit(parent,source,stage,p,before,baseline,id,stage_path,user,title,checksum)) {refuse("Live replacement stopped; rollback copies are in %s. Check Activity before retrying",stage_path);goto done;}
+    if(mode==2&&commit(parent,source,stage,p,before,baseline,id,stage_path,user,title,checksum)) {if(!*share_error)refuse("Live replacement stopped. Check Activity and the rollback files before retrying");goto done;}
+    if(mode==2&&outcome) {
+        outcome->written=p->count;
+        for(unsigned i=0;i<p->count;i++)strcpy(outcome->committed[i],p->slots[i]);
+    }
     if(mode==2&&!marker&&!state.mounted)retain_rollback(parent,stage,stage_name,p,user,title,id,stage_path,sizeof stage_path);
     pscloud_log("EVENT",mode==2?"GENERIC_RESTORE_COMMITTED=yes; rollback=%s":"LIVE_SAVES_UNCHANGED=yes; generic sharing passed; stage=%s",stage_path);result=0;
     /* Games are not yet confirmed to accept a slot PSCloud created, so say what to do if one is refused. */

@@ -73,6 +73,60 @@ const source=html.slice(html.indexOf('async function api('),html.indexOf('\nfunc
 """
         subprocess.run([node,'-e',script],cwd=ROOT,check=True,timeout=15)
 
+    def test_complete_profile_pages_and_selected_slot_identity(self):
+        node=shutil.which('node')
+        if not node:self.skipTest('Node.js is required for the UI fixture')
+        script=r"""
+const html=require('fs').readFileSync('ps5/ui.html','utf8');
+const assert=require('node:assert/strict');
+const selected={user:'aa',title:'PPSA00001'};
+const row=(index,user='aa')=>({title:'PPSA'+String(index).padStart(5,'0'),user,summary:true,slot_count:2});
+let mode='normal';
+async function api(url) {
+ const q=new URL(url,'http://localhost').searchParams;
+ assert.equal(q.get('user'),'aa');
+ if(q.has('title')){
+  assert.equal(q.get('title'),selected.title);
+  return {total:1,truncated:false,games:['a','b'].map((slot,i)=>({...row(1,mode==='mixed'&&i?'bb':'aa'),slot,summary:false}))};
+ }
+ const offset=Number(q.get('offset')),total=260;
+ assert.equal(q.get('summary'),'1');
+ const games=Array.from({length:Math.min(48,total-offset)},(_,i)=>row(i+offset));
+ if(mode==='duplicate'&&offset)games[0]=row(0);
+ if(mode==='truncated')games.splice(0);
+ return {games,count:games.length,offset,total,truncated:offset+games.length<total};
+}
+eval(html.slice(html.indexOf('async function gamePages('),html.indexOf('async function loadGames(')));
+(async()=>{
+ assert.equal((await gamePages('aa')).length,260);
+ for(mode of ['duplicate','truncated'])await assert.rejects(gamePages('aa'));
+ assert.equal((await gameDetails('aa',selected.title)).slots.length,2);
+ mode='mixed';await assert.rejects(gameDetails('aa',selected.title));
+})().catch(e=>{console.error(e);process.exitCode=1});
+"""
+        subprocess.run([node,'-e',script],cwd=ROOT,check=True)
+
+    def test_partial_restore_and_explicit_missing_slot_policy(self):
+        node=shutil.which('node')
+        if not node:self.skipTest('Node.js is required for the UI fixture')
+        script=r"""
+const html=require('fs').readFileSync('ps5/ui.html','utf8');
+const assert=require('node:assert/strict');
+let skip=false;
+const $=id=>({checked:id==='shareCreate'||(id==='shareSkip'&&skip),querySelectorAll:()=>[]});
+const shareIntoText=()=>'';
+for(const key of ['restoreReport','shareOptions']){
+ const start=html.indexOf('function '+key+'(');
+ const end=html.indexOf('\nfunction ',start+1);
+ eval(html.slice(start,end).split('\nasync function ')[0]);
+}
+assert.deepEqual(shareOptions(),{create_missing:'yes'});
+skip=true;assert.equal(shareOptions().skip_missing,'yes');
+const text=restoreReport({message:'Partial restore',partial:true,written:['Manual'],skipped:['Profile'],failed:['AutoSave']});
+for(const name of ['Manual','Profile','AutoSave'])assert(text.includes(name));
+"""
+        subprocess.run([node,'-e',script],cwd=ROOT,check=True)
+
     def test_embedded_script_has_valid_syntax(self):
         """A syntax error anywhere leaves the whole dashboard blank, so check the full script."""
         import re,tempfile

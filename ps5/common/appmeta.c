@@ -167,11 +167,11 @@ int pscloud_save_title_name(const char *home,const char *user,const char *title,
     if(!max||!pscloud_title_valid(title)||strchr(user,'/')||strlen(user)>16)return -1;
     char dir[1400];if(snprintf(dir,sizeof dir,"%s/%s/savedata_prospero_meta/user/%s",home,user,title)>=(int)sizeof dir)return -1;
     DIR *d=opendir(dir);if(!d)return -1;
-    char agreed[256]={0};int conflict=0;unsigned files=0;struct dirent *e;
-    while((e=readdir(d))&&files<64) {
+    char agreed[256]={0};int conflict=0;struct dirent *e;
+    while((e=readdir(d))) {
         size_t n=strlen(e->d_name);if(n<5||strcmp(e->d_name+n-4,".sfo")||strchr(e->d_name,'/'))continue;
         char path[1700],label[256],slot[96];if(snprintf(path,sizeof path,"%s/%s",dir,e->d_name)>=(int)sizeof path)continue;
-        files++;if(sfo_texts(path,label,sizeof label,slot,sizeof slot))continue;
+        if(sfo_texts(path,label,sizeof label,slot,sizeof slot))continue;
         if(!strcmp(label,slot))continue; /* "ProfileData" for ProfileData says nothing about the game */
         if(generic_label(label)) {conflict=1;continue;} /* "Settings", "Save Data": saves are named by slot, not game */
         if(!agreed[0])snprintf(agreed,sizeof agreed,"%s",label);else if(strcmp(agreed,label))conflict=1;
@@ -283,6 +283,22 @@ static int db_load(const char *path,struct sqlite_file *f) {
     f->page=db_u16(f->data+16);if(f->page==1)f->page=65536;f->usable=f->page-f->data[20];
     if(f->page<512||f->size%f->page) {free(f->data);f->data=NULL;return -1;}
     return 0;
+}
+struct labels_ctx {int title,dir,name;pscloud_label_fn visitor;void *arg;};
+static void label_row(const unsigned char *rec,size_t size,void *ctx) {
+    struct labels_ctx *c=ctx;
+    char title[16],slot[80],name[256];
+    if(db_column(rec,size,c->title,title,sizeof title,NULL)||!pscloud_title_valid(title)||
+       db_column(rec,size,c->dir,slot,sizeof slot,NULL)||db_column(rec,size,c->name,name,sizeof name,NULL))return;
+    if(!*name||!strcmp(slot,name)||generic_label(name)||pscloud_title_valid(name))return;
+    c->visitor(c->arg,title,name);
+}
+void pscloud_save_db_labels(const char *path,pscloud_label_fn visitor,void *ctx) {
+    struct sqlite_file f;if(db_load(path,&f))return;
+    struct master_ctx m={0,{0}};db_walk(&f,1,0,master_row,&m);
+    struct labels_ctx c={db_column_index(m.sql,"title_id"),db_column_index(m.sql,"dir_name"),db_column_index(m.sql,"main_title"),visitor,ctx};
+    if(m.root&&c.name>=0&&c.dir>=0&&c.title>=0)db_walk(&f,m.root,0,label_row,&c);
+    free(f.data);
 }
 int pscloud_save_db_times(const char *path,const char *title,struct pscloud_db_slot *out,int max) {
     if(!pscloud_title_valid(title))return -1;

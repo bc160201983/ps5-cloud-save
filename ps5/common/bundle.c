@@ -254,7 +254,7 @@ static int bundle_restore(const char *home,const char *root,const struct pscloud
     int verify_only=mode==1;
     struct pscloud_bundle bundle;
     const unsigned char **images=bundle.images;size_t *sizes=bundle.sizes;
-    if(pscloud_bundle_index(archive,length,s,&bundle) || pscloud_verify_hash(archive,length,s->sha256) || pscloud_no_foreign_mount())return 1;
+    if(pscloud_bundle_index(archive,length,s,&bundle) || pscloud_verify_hash(archive,length,s->sha256) || (verify_only?pscloud_no_foreign_mount():pscloud_restore_blocked(0)!=NULL))return 1;
 #ifndef PSCLOUD_HOST_TEST
     if((kernel_get_fw_version()&0xffff0000U)!=0x11400000U)return 1;
 #endif
@@ -413,6 +413,7 @@ static int bundle_restore(const char *home,const char *root,const struct pscloud
         if(bad)goto done;
     }
     if(verify_only) {result=0;pscloud_log("INFO","Recovery staged check passed: originals untouched; recreated=%d",migrate);goto done;}
+    if(pscloud_restore_blocked(1))goto done;
     int marker=openat(parent,".restore-active",O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW,0600);if(marker<0)goto done;
     journal=1;char text[18000];int n=snprintf(text,sizeof text,"USER_ID=%s\nTITLE=%s\nROLLBACK=%s\nSLOTS=%u\n",s->user,s->title,stage_name,bundle.count);
     for(unsigned i=0;i<bundle.count;i++) {

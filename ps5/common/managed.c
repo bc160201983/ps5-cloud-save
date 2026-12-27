@@ -16,7 +16,7 @@
 
 int pscloud_managed_restore(const char *home,const char *root,const struct pscloud_snapshot *s,const char *archive_name) {
     if(!pscloud_snapshot_valid(s) || strcmp(s->title,"PPSA02433") ||
-       (strcmp(s->slot,"PlayerSaveSlot0Save") && strcmp(s->slot,"PlayerSaveProfileSaveData")) || pscloud_no_foreign_mount())return 1;
+       (strcmp(s->slot,"PlayerSaveSlot0Save") && strcmp(s->slot,"PlayerSaveProfileSaveData")) || pscloud_restore_blocked(0))return 1;
     if(strchr(archive_name,'/') || strlen(archive_name)>127)return 1;
     char downloads[1400];snprintf(downloads,sizeof downloads,"%s/downloads",root);
     int dir=pscloud_open_directory(downloads);unsigned char *archive=NULL;size_t length=0,payload_size=0;
@@ -101,6 +101,8 @@ int pscloud_managed_restore(const char *home,const char *root,const struct psclo
     if(encrypted>=0)close(encrypted);
     if(out>=0 && close(out))copied=0;
     if(!copied || pscloud_file_hash(original,current) || strcmp(current,baseline))goto cleanup;
+    if(pscloud_restore_blocked(1)||fstatat(sourceparent,image_name,&present,AT_SYMLINK_NOFOLLOW)||
+       present.st_ino!=before.st_ino||present.st_dev!=before.st_dev)goto cleanup;
     if(renameat(sourceparent,temporary,sourceparent,image_name))goto cleanup;
     committed=1;
     if(fsync(sourceparent)) {

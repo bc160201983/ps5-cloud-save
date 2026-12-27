@@ -3,6 +3,41 @@
 Every release, newest first, with what was verified on a console and what was not.
 The current overview is in [README.md](README.md).
 
+## Version 0.34.30 — save list, backup history and restore safeguards
+
+- **My games** lists saves by profile, including games with no installed app
+  metadata. Search by name or title ID, filter for missing backups, or set a
+  local display name. The library loads complete pages of titles and requests
+  slot details when a game opens. This addresses missing library entries in
+  [#8](https://github.com/bc160201983/ps5-cloud-save/issues/8).
+- **Backups** groups retained local archives by date, including pending uploads
+  and copies kept after upload. Check the size, slot count when available and
+  destination. Opening a backup only reveals its actions. The server checks
+  the selected profile, title, slot and checksum before a local restore.
+- Show effective backup-on-close settings and distinguish local copies from
+  uploads. Ignore exited processes, keep live games blocking and check again
+  after acquiring the backup lock. See [#5](https://github.com/bc160201983/ps5-cloud-save/issues/5).
+- Block replacement if game closure, mount state or destination identity
+  cannot be verified. Repeat the guard before committing staged changes.
+  Create and verify one SQLite recovery snapshot before adding save slots.
+- List written, skipped and failed slots. A zero-write restore fails. Partial
+  restores leave sync incomplete. Creating missing slots no longer opts into
+  skipping them. The export test now checks metadata from two real fixtures.
+- Compare all supported slots, up to 128 per game. Incomplete inventories block
+  sync. Network sync requires a fresh, checked snapshot from the selected peer
+  and profile. A dated archive requires a separate manual choice. Recheck the
+  source and destination before replacement.
+- Document the [scope of the 11.40 to 7.00 test](docs/compatibility.md)
+  for [#7](https://github.com/bc160201983/ps5-cloud-save/issues/7).
+  Refresh the packaged guide and retain the pinned 14.23 SDK runtime.
+
+**Verification.** Local synthetic tests exercised missing app metadata, game
+closure and relaunch, rollback, failed and partial restores, 260 titles, a
+300-slot library entry and 64, 65, 128 and over-limit sync comparisons. The
+two dashboard views were checked at desktop and phone widths. The 13.60
+reports still need confirmation on affected hardware. No console restore
+or in-game reload has been verified with this build.
+
 ## Version 0.34.29 — firmware 14.23 SDK compatibility
 
 - Build the unmodified upstream PS5 SDK runtime from pinned revision

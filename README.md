@@ -23,34 +23,32 @@ There is nothing to install on your PC or phone. Send `pscloud-dashboard.elf` to
 console, open the PS5's IP address in a browser, and manage your saves from a desktop,
 tablet or phone.
 
-PSCloud brings together everything you need to keep your progress safe:
+## What’s new in 0.34.30
 
-- Back up every game's saves, automatically when you close a game or every night;
-- Keep versions in your own cloud (Nextcloud and other WebDAV services), optionally encrypted;
-- **Sync between two PS5s**, over your home network or through the cloud;
-- Share a save with a friend's PS5, between any firmware;
-- Copy saves to a USB drive and bring them back;
-- See exactly what is stored on the console, and free up space.
+**My games** lists your saves across profiles. Search by name, profile or game ID,
+filter for games without a local backup, or pick **Saves only** to find a title
+that is no longer installed. Choose a row to see every slot and the active backup
+settings. A local display name changes the label only.
 
-> **One payload. Your saves, on every PS5 you own.**
+**Backups** groups retained copies by day. Select a version to check its date,
+size, location and slot count when available. **View backup** reveals the actions.
+An upload marker records a previous successful transfer. Refresh the game’s
+**Cloud versions** to check what the provider currently holds.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="49%" alt="Home: your games, now playing and backup status"/>
-  <img src="docs/screenshots/game.png" width="49%" alt="A game: sync status, back up, share, cloud versions and USB"/>
-</p>
-<p align="center">
-  <img src="docs/screenshots/settings.png" width="49%" alt="Sync with your other PS5 on the network"/>
-  <img src="docs/screenshots/storage.png" width="49%" alt="Storage: what PSCloud keeps and free up space"/>
+  <a href="docs/screenshots/library.png"><img src="docs/screenshots/library.png" width="49%" alt="Compact game list with profile, slot count and backup status"/></a>
+  <a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" width="49%" alt="Backup history with one local copy selected"/></a>
 </p>
 
-<p align="center"><sub>Screenshots use made-up demo games.</sub></p>
+[Screenshots use fictional profiles and games. See the phone layout.](docs/screenshots/library-mobile.png)
 
 ---
 
 ## ✨ Features
 
-- **Back up when you close a game.** PSCloud notices when a game has really closed (not just
-  between autosaves) and backs it up, with a notification on the PS5.
+- **Back up on close.** Enable the main switch in Settings and the switch for the
+  game. Automatic sync also backs up changes on close. The list shows which rule
+  applies, where the latest retained backup lives and when it was made.
 - **Back up all games** in one go, or **every night** at the hour you choose. Unchanged saves
   are skipped.
 - **Readable save names.** Slots show the PS5's own labels, like "Slot 1 [Auto] A Debt
@@ -94,26 +92,25 @@ PSCloud brings together everything you need to keep your progress safe:
 - **Storage you can see.** Everything PSCloud keeps lives in `/data/pscloud`. The Storage
   page shows what uses space, and **Free up space** shows sizes before anything is deleted.
 - **Profiles.** Each PS5 profile has its own view: games, uploads and sync links.
-- **Safe by design.** Restores and replaces only run on a closed game, after the save has
-  been checked on a temporary copy, and a rollback copy of your current save is always
-  kept.
-- **Runs on your firmware.** Any firmware the PS5 payload SDK supports (1.00 to 14.23).
-  Firmware 14.23 support is included from 0.34.29; dashboard startup is console-tested,
-  while backup, sharing and restore verification on that firmware is pending.
+- **Restore safeguards.** Keep an independent backup. PSCloud checks game closure,
+  mount state and destination identity before replacement. It preserves rollback
+  copies and reports skipped and failed slots separately.
+- **Firmware 14.23.** The pinned SDK runtime supports startup from 0.34.29 onward.
+  See [Status](#-status) for the checks actually performed.
 
 ---
 
 ## 🚀 Getting started
 
-1. **Jailbreak your PS5** and start an ELF loader (port 9021).
+1. Start with a compatible PS5 that can already run ELF applications.
 2. **Download** `pscloud-dashboard.elf` from the [latest release](https://github.com/bc160201983/ps5-cloud-save/releases/latest).
 3. **Send it** to the console's ELF loader, for example with
    `python tools/send_payload.py <PS5-IP> pscloud-dashboard.elf`, or your usual payload sender.
 4. **Open** `http://<PS5-IP>:8082` in a browser on the same network.
-5. Optional: in **Cloud settings**, connect your cloud. Since 0.34.28 the trusted certificate
+5. In **Settings**, optionally connect your cloud. Since 0.34.28 the trusted certificate
    bundle (`/data/pscloud/ca.pem`) is written automatically when it is missing.
 
-**Updating:** since 0.34.28, **Cloud settings → Updates** checks GitHub for the newest
+**Settings → Updates** checks GitHub for the newest
 published release (once a day, or with **Check for updates**). **Download** gets the
 dashboard and accepts it only when its SHA-256 matches the release's `SHA256SUMS.txt`;
 **Install now** sends it to the ELF loader on the PS5 (port 9021), and the new version takes
@@ -146,7 +143,10 @@ PS5 to update saves on this PS5**. A rollback copy is still kept.
 | **Tested on consoles (7.00 and 11.40)** | Backups and uploads; game-close backup; sharing between 7.00 and 11.40 (Marvel's Wolverine loaded in-game); readable save names; storage view; finding the other PS5 on the network |
 | **Tested on consoles, in parts** | Creating a save container and adding a slot to the PS5's save list (test payloads on 7.00 and 11.40); game keystones are identical across consoles |
 | **Tested only by automated tests** | A full sync or send between two consoles; per-slot save-time comparison; creating missing slots and writing saves of games not installed or never played (system menu and in-game loading not yet checked); changing values in a save (Edit tab); size-only upload check; encryption against a real cloud; USB drives; nightly backup; behaviour in rest mode |
-| **Firmware** | Save workflows tested on 7.00 and 11.40. Builds include upstream SDK support through 14.23 (since 0.34.29). On 14.23, dashboard startup and read-only page/state requests are console-verified; backup, sharing and restore remain unverified, so the dashboard still marks it untested. Other firmware remains unverified. |
+| **14.23 console observations** | 0.34.29 started, reported the firmware, listed saves on three profiles and distinguished a running game from a closed one. The log recorded one compact backup with unchanged originals, and the local queue contained a matching entry. No independent archive check or cloud transfer was performed. |
+| **14.23 still unverified** | Sharing, restore, game loading, repeated save and reload, and the complete automatic backup-on-close sequence. Keep an independent backup. |
+| **0.34.30 host checks** | Profile paging and missing app metadata, keyboard and phone layouts, backup history, game exit and relaunch, slot creation rollback, incomplete sync and partial restores. The 13.60 reports still need affected-console testing. |
+| **Unsupported data** | PS4 saves, trophies and official playtime. [Scope of the 11.40 to 7.00 restore test and integration notes](docs/compatibility.md). |
 
 Each release in the [changelog](CHANGELOG.md) lists exactly what was verified on a console.
 
@@ -214,6 +214,12 @@ saves are not supported yet.
 
 **Can I use Dropbox, Google Drive or an SMB share?**
 Not yet. Any WebDAV service works today, and most NAS boxes offer WebDAV.
+
+**Where is a game that backed up successfully?**
+Choose **All profiles** in the top right, clear search, then check **Saves only**.
+Search by the save’s title ID if it lacks a recognizable name. **Backups** also
+shows retained archives independently of the current game library. Opening one
+shows the owner and offers **Manage saves** when that profile still has the game.
 
 **Something went wrong. Where do I look?**
 Open **Activity** in the dashboard, which is the log from `/data/pscloud/pscloud.log`.
