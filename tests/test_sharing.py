@@ -33,7 +33,7 @@ def portable(inner=None,slots=('save1','profile'),title='PPSA10528',version='01.
     return zip_bytes([('manifest.txt',manifest.encode())]+[(f'slot-{i}.zip',inner) for i in range(len(slots))])
 
 class ShareOptions(ctypes.Structure):
-    _fields_=[('only',ctypes.c_char_p),('allow_version',ctypes.c_int),('skip_missing',ctypes.c_int),('create_missing',ctypes.c_int),('not_installed',ctypes.c_int),('into',ctypes.c_char_p),('live',ctypes.c_int),('system_root',ctypes.c_char_p),('result',ctypes.c_void_p),('sync_file',ctypes.c_char_p),('source_current',ctypes.c_void_p)]
+    _fields_=[('only',ctypes.c_char_p),('allow_version',ctypes.c_int),('skip_missing',ctypes.c_int),('create_missing',ctypes.c_int),('not_installed',ctypes.c_int),('into',ctypes.c_char_p),('live',ctypes.c_int),('system_root',ctypes.c_char_p),('result',ctypes.c_void_p),('sync_file',ctypes.c_char_p),('source_current',ctypes.c_void_p),('edit_revision',ctypes.c_char_p)]
 
 class GenericSharingTests(unittest.TestCase):
     @classmethod

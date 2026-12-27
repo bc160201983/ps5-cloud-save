@@ -2454,6 +2454,12 @@ static void action(int sock,const char *path,const char *form) {
         if(!live&&(parameter(form,"closed",closed,sizeof closed)||strcmp(closed,"yes"))) {message(sock,400,"Close the selected game and confirm before sharing");return;}
         int exporting=!strcmp(path,"/api/share-export"),checking=!strcmp(path,"/api/share-check"),restoring=!strcmp(path,"/api/share-restore");
         if(!exporting&&!checking&&!restoring) {message(sock,404,"Unknown sharing action");return;}
+        char revision[65]={0};
+        int editing=strstr(form,"editor=")!=NULL;
+        if(editing&&(strcmp(chosen.slot,"WholeGame")||parameter(form,"editor",revision,sizeof revision)||
+           (exporting?strcmp(revision,"load"):(strlen(revision)!=64||strspn(revision,"0123456789abcdef")!=64)))) {
+            message(sock,400,"Invalid editor revision. Load the current save again");return;
+        }
         unsigned char *data=NULL;size_t size=0;
         snprintf(directory,sizeof directory,"%s/share",root);int dir=pscloud_open_directory(directory);
         if(!exporting) {
@@ -2462,10 +2468,12 @@ static void action(int sock,const char *path,const char *form) {
         }
         int synced=0;
         if(restoring) {
-            char proof[240],checked[80]={0};snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);
+            char proof[240],checked[136]={0};snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);
             int fd=openat(dir,proof,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);ssize_t length=fd>=0?read(fd,checked,sizeof checked-1):-1;if(fd>=0)close(fd);
-            synced=length==70&&!strcmp(checked+64,"\nSYNC\n");
-            int valid=(length==64||synced)&&!memcmp(checked,expected,64);
+            synced=!editing&&length==70&&!strcmp(checked+64,"\nSYNC\n");
+            int valid=editing?(length==134&&!memcmp(checked+64,"\nEDIT\n",6)&&!memcmp(checked+70,revision,64)):
+                              (length==64||synced);
+            valid=valid&&!memcmp(checked,expected,64);
             if(synced&&valid&&!sync_still_current(chosen.user,chosen.title,file,expected)) {
                 free(data);close(dir);message(sock,409,"The source, destination or save inventory changed. Compare again before replacing");return;
             }
@@ -2475,6 +2483,7 @@ static void action(int sock,const char *path,const char *form) {
         if(has_slots&&parameter(form,"slots",only,sizeof only)) {free(data);if(dir>=0)close(dir);message(sock,400,"Invalid slot selection");return;}
         struct pscloud_share_result outcome={0};
         struct pscloud_share_options options={.only=only,.system_root=system_root,.live=live,.result=restoring?&outcome:NULL};char into[1024]="";
+        if(editing)options.edit_revision=revision;
         if(!exporting&&strstr(form,"into=")&&(parameter(form,"into",into,sizeof into)||strspn(into,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-=,")!=strlen(into))) {free(data);if(dir>=0)close(dir);message(sock,400,"Invalid save choice");return;}
         options.into=into;
         if(synced) {options.sync_file=file;options.source_current=sync_source_current;}
@@ -2496,7 +2505,13 @@ static void action(int sock,const char *path,const char *form) {
             close(dir);restore_outcome(sock,&outcome,file,sha);return;
         }
         if(restoring)bad=1;
-        if(!bad&&checking) {char proof[240],proofpath[1800];snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);snprintf(proofpath,sizeof proofpath,"%s/%s",directory,proof);bad=atomic_config(proofpath,sha);}
+        if(!bad&&checking) {
+            char proof[240],proofpath[1800],record[135];
+            snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);
+            snprintf(proofpath,sizeof proofpath,"%s/%s",directory,proof);
+            if(editing)snprintf(record,sizeof record,"%s\nEDIT\n%s",sha,revision);
+            bad=atomic_config(proofpath,editing?record:sha);
+        }
         if(dir>=0)close(dir);
         if(bad) {
             char reason[300];const char *why=pscloud_share_error();
@@ -2504,6 +2519,11 @@ static void action(int sock,const char *path,const char *form) {
             message(sock,400,reason);return;
         }
         if(exporting)prune_shared_keep(2);
+        if(editing&&exporting) {
+            char json[512];
+            int n=snprintf(json,sizeof json,"{\"ok\":true,\"file\":\"%s\",\"sha256\":\"%s\",\"revision\":\"%s\"}",published,sha,revision);
+            respond(sock,200,"application/json",json,(size_t)n);return;
+        }
         char json[640];snprintf(json,sizeof json,"{\"ok\":true,\"file\":\"%s\",\"sha256\":\"%s\",\"message\":\"%s\"}",exporting?published:file,sha,exporting?"Shared package ready to download. Live saves unchanged":"Staged check passed. Live saves unchanged. Check compatibility in-game after restore");respond(sock,200,"application/json",json,strlen(json));return;
     }
     if(!strcmp(path,"/api/delete-cloud")) {
@@ -2703,7 +2723,7 @@ static void google_action(int sock,const char *url,const char *body) {
     }
     message(sock,404,"Unknown Google sign-in endpoint");
 }
-/* Data-only editor profiles, separate from saves and credentials. Writes require the
+/* Data-only editor libraries, separate from saves and credentials. Writes require the
  * previous revision so two browser sessions cannot silently overwrite each other. */
 #define EDITOR_PROFILE_LIMIT 65536U
 /* Whether a folder lists a name. Used instead of errno, which did not report ENOENT for a
@@ -2715,21 +2735,35 @@ static int name_listed(int dir,const char *name) {
     while(!found&&(e=readdir(d)))found=!strcmp(e->d_name,name);
     closedir(d);return found;
 }
-static char *editor_profile_read(size_t *size) {
+/* Keep cheats scoped to the profile and title. Older dashboards can still
+ * read and write their own profile library without losing preset values. */
+static int cheat_library_name(const char *query,char name[64]) {
+    char user[17],title[16],dir[1400];
+    if(parameter(query,"user",user,sizeof user)||!safe_word(user,16)||
+       parameter(query,"title",title,sizeof title)||!pscloud_title_valid(title))return -1;
+    int n=snprintf(dir,sizeof dir,"%s/%s/savedata_prospero/%s",home,user,title);
+    if(n<0||(size_t)n>=sizeof dir)return -1;
+    int fd=pscloud_open_directory(dir);
+    if(fd<0)return -1;
+    close(fd);
+    snprintf(name,64,"save-cheats-%s-%s.json",user,title);
+    return 0;
+}
+static char *editor_library_read(const char *name,size_t *size) {
     int dir=pscloud_open_directory(root);if(dir<0)return NULL;struct stat st;
-    if(fstatat(dir,"editor-profiles.json",&st,AT_SYMLINK_NOFOLLOW)) {
-        int missing=!name_listed(dir,"editor-profiles.json");close(dir);if(!missing)return NULL;
+    if(fstatat(dir,name,&st,AT_SYMLINK_NOFOLLOW)) {
+        int missing=!name_listed(dir,name);close(dir);if(!missing)return NULL;
         char *empty=strdup("[]");if(empty)*size=2;return empty;
     }
     if(!S_ISREG(st.st_mode)||st.st_nlink!=1||st.st_size<2||st.st_size>EDITOR_PROFILE_LIMIT) {close(dir);return NULL;}
-    int fd=openat(dir,"editor-profiles.json",O_RDONLY|O_NOFOLLOW|O_NONBLOCK);close(dir);if(fd<0)return NULL;
+    int fd=openat(dir,name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);close(dir);if(fd<0)return NULL;
     char *text=malloc((size_t)st.st_size+1);size_t got=0;
     while(text&&got<(size_t)st.st_size) {ssize_t n=read(fd,text+got,(size_t)st.st_size-got);if(n<0&&errno==EINTR)continue;if(n<=0)break;got+=(size_t)n;}
     close(fd);if(!text||got!=(size_t)st.st_size||memchr(text,0,got)) {free(text);return NULL;}
     text[got]=0;*size=got;return text;
 }
-static void editor_profiles_get(int sock) {
-    size_t size=0;char *text=editor_profile_read(&size);if(!text) {message(sock,500,"Profiles could not be read; the existing file was preserved");return;}
+static void editor_library_get(int sock,const char *name) {
+    size_t size=0;char *text=editor_library_read(name,&size);if(!text) {message(sock,500,"Could not read the editor library. The existing file was preserved.");return;}
     char hash[65];unsigned char digest[32];unsigned len=0;
     if(!EVP_Digest(text,size,digest,&len,EVP_sha256(),NULL)||len!=32) {free(text);message(sock,500,"Profile revision failed");return;}
     for(unsigned i=0;i<32;i++)snprintf(hash+2*i,3,"%02x",digest[i]);
@@ -2738,16 +2772,18 @@ static void editor_profiles_get(int sock) {
     else message(sock,500,"Not enough memory");
     free(text);free(shown);free(json);
 }
-static void editor_profiles_store(int sock,const char *query,const char *text,size_t size) {
-    pscloud_log("EVENT","Dashboard action: save edit profiles (%zu bytes)",size);
-    char expected[65];size_t old_size=0;char *old=editor_profile_read(&old_size);
-    if(!old) {message(sock,500,"Existing profiles could not be read; nothing overwritten");return;}
+static void editor_library_store(int sock,const char *query,const char *text,size_t size,const char *name) {
+    int cheats=strcmp(name,"editor-profiles.json")!=0;
+    pscloud_log("EVENT","Dashboard action: save %s (%zu bytes)",cheats?"cheats":"edit profiles",size);
+    char expected[65];size_t old_size=0;char *old=editor_library_read(name,&old_size);
+    if(!old) {message(sock,500,"Could not read the existing editor library. Nothing was overwritten.");return;}
     int mismatch=parameter(query,"revision",expected,sizeof expected)||strlen(expected)!=64||pscloud_verify_hash((const unsigned char *)old,old_size,expected);free(old);
-    if(mismatch) {message(sock,409,"Profiles changed in another browser. Reload profiles before saving");return;}
-    if(size<2||text[0]!='['||text[size-1]!=']'||memchr(text,0,size)) {message(sock,400,"Profiles must be a JSON data array");return;}
-    char path[1400];snprintf(path,sizeof path,"%s/editor-profiles.json",root);
-    int bad=atomic_config(path,text);if(!bad)pscloud_notify("Edit profiles saved on this console");
-    message(sock,bad?500:200,bad?"Profile file could not be saved; existing profiles were preserved":"Profiles stored; game saves and memory were not written");
+    if(mismatch) {message(sock,409,"This library changed in another browser. Reload it before saving.");return;}
+    if(size<2||text[0]!='['||text[size-1]!=']'||memchr(text,0,size)) {message(sock,400,"The editor library must be a JSON array.");return;}
+    char path[1400];int n=snprintf(path,sizeof path,"%s/%s",root,name);
+    int bad=n<0||(size_t)n>=sizeof path||atomic_config(path,text);
+    if(!bad)pscloud_notify("%s saved on this console",cheats?"Cheat library":"Edit profiles");
+    message(sock,bad?500:200,bad?"The editor library could not be saved.":"Library saved. Game saves were untouched.");
 }
 static void serve(int sock,int *locked) {
     char request[16385];size_t size=0;char *body=NULL;
@@ -2850,12 +2886,20 @@ static void serve(int sock,int *locked) {
     if(!strcmp(method,"POST")) {
         if(header_value(request,"Content-Length",length,sizeof length)) {message(sock,400,"Content length missing");return;}
         char *end=NULL;unsigned long n=strtoul(length,&end,10);
-        if(!strncmp(url,"/api/editor-profiles?",21)) {
-            if(!*length||*end||n<2||n>EDITOR_PROFILE_LIMIT) {message(sock,400,"Profile storage limit is 64 KiB");return;}
+        int save_cheats=!strncmp(url,"/api/save-cheats?",sizeof("/api/save-cheats?")-1);
+        if(save_cheats||!strncmp(url,"/api/editor-profiles?",sizeof("/api/editor-profiles?")-1)) {
+            const char *library_query=strchr(url,'?')+1;
+            char name[64]="editor-profiles.json";
+            if(save_cheats&&cheat_library_name(library_query,name)) {
+                message(sock,400,"Choose an existing profile and game for cheats.");return;
+            }
+            if(!*length||*end||n<2||n>EDITOR_PROFILE_LIMIT) {message(sock,400,"Editor library limit is 64 KiB");return;}
             char *text=malloc(n+1);if(!text) {message(sock,500,"Not enough memory");return;}
             size_t have=size-headers;if(have>n)have=n;memcpy(text,body,have);
             while(have<n) {ssize_t got=recv(sock,text+have,n-have,0);if(got<=0)break;have+=(size_t)got;}
-            text[n]=0;if(have!=n)message(sock,400,"Incomplete profiles upload");else editor_profiles_store(sock,url+21,text,n);
+            text[n]=0;
+            if(have!=n)message(sock,400,"Incomplete editor library upload");
+            else editor_library_store(sock,library_query,text,n,name);
             free(text);return;
         }
         if(!strncmp(url,"/api/import?",12)||!strncmp(url,"/api/share-import?",18)) {
@@ -2896,7 +2940,12 @@ static void serve(int sock,int *locked) {
         request[headers+expected]=0;
     }
     char *query=strchr(url,'?');if(query)*query++=0;else query="";
-    if(!strcmp(method,"GET")&&!strcmp(url,"/api/editor-profiles")) {editor_profiles_get(sock);return;}
+    if(!strcmp(method,"GET")&&!strcmp(url,"/api/editor-profiles")) {editor_library_get(sock,"editor-profiles.json");return;}
+    if(!strcmp(method,"GET")&&!strcmp(url,"/api/save-cheats")) {
+        char name[64];
+        if(cheat_library_name(query,name)) {message(sock,400,"Choose an existing profile and game for cheats.");return;}
+        editor_library_get(sock,name);return;
+    }
     if((!strcmp(method,"GET") && !strcmp(url,"/api/google/status")) ||
        (!strcmp(method,"POST") && (!strcmp(url,"/api/google/begin") || !strcmp(url,"/api/google/poll")))) {google_action(sock,url,body);return;}
     if(!strcmp(url,"/api/preferences") && (!strcmp(method,"GET") || !strcmp(method,"POST"))) {preferences(sock,!strcmp(method,"POST")?body:NULL);return;}

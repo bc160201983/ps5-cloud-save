@@ -3,6 +3,58 @@
 Every release, newest first, with what was verified on a console and what was not.
 The current overview is in [README.md](README.md).
 
+## Version 0.34.32 — Create cheat in Edit (beta)
+
+- Choose **Create cheat** after reviewing a save-file draft. Save exact
+  targets or repeat the increases and decreases. Multi-field cheats can
+  use different operations for each of up to 64 fields.
+- **My cheats** keeps a separate library for each game and profile. Import
+  and export data-only JSON. A stale browser must reload before writing.
+  The earlier edit-profile library stays separate.
+- Require a matching title, game version, slot and file. Check every field
+  for a unique match and a valid result before adding any changes. A cheat
+  can only add to the draft. Undo, checking and explicit confirmation
+  remain available before any replacement.
+- **Local verification.** Built the ELF and verified the embedded interface.
+  All 60 selected host tests and 27 JavaScript tests passed. The local browser
+  test saved and reloaded two fields, checked the edited copy and verified
+  that the synthetic source save and image were unchanged. The host test can
+  now give the disposable check its own folder. Exporting an imported
+  two-field cheat produced a byte-identical JSON file.
+- **Firmware 14.23.** The dashboard replaced 0.34.31. The served interface
+  matched the local build. Read-only checks confirmed the cheat library
+  revision, profile paging and slot counts. Slot lists, preferences, archive
+  names and recorded checksums stayed unchanged. No console cheat or save
+  was written. Editing, restore and in-game loading remain unverified.
+
+## Version 0.34.31 — Console blue and the save editor (private build)
+
+- Redesigned **My games** with a cover grid, compact list, per-profile
+  search, sorting, a selected-game banner and mobile navigation. The dashboard
+  uses console artwork when available and draws fallback covers locally.
+- Grouped **Backups** by day with a separate view for the selected copy.
+  **Storage** separates local usage, USB drives and cleanup. **Activity**
+  groups events by date. **Settings** groups related controls in five sections.
+- **Edit (beta)** opens the save-file editor. Search by slot and number type,
+  compare the two latest copies, cancel a search, filter matches and review
+  a draft with undo. Check the finished values after supported checksum repairs.
+- Reject overlapping edits, out-of-range numbers and ambiguous save copies.
+  Bind the staged check to the original profile, game, version, slot inventory
+  and contents. Require a separate replacement confirmation. Stop on stale
+  originals or unknown game state. Report incomplete results beside the draft.
+- **Local verification.** Built the dashboard with the pinned runtime and
+  checked the ELF structure and embedded UI. All 58 selected host tests
+  and 19 JavaScript tests passed. Browser checks used fictional games and
+  a local dashboard with synthetic saves. The WebDAV test server now sends
+  explicit lengths for empty replies to avoid ambiguous TLS termination.
+  The tests covered changed originals, changed slots, game closure and a
+  simulated replacement with retained originals.
+- **Firmware 14.23.** The private build replaced the running 0.34.30 dashboard.
+  The served interface matched the build. Read-only checks confirmed profile
+  paging, slot counts and backup history. Save slot lists, preferences, archive
+  names and recorded checksums were unchanged. No save was edited or restored,
+  and in-game loading remains unverified. The published release remains 0.34.30.
+
 ## Version 0.34.30 — save list, backup history and restore safeguards
 
 - **My games** lists saves by profile, including games with no installed app

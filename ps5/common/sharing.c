@@ -317,9 +317,41 @@ static int metadata_read(int dir,const char *title,const char *slot,struct psclo
 static int inventory(int source,struct package *p) {
     int scan=openat(source,".",O_RDONLY|O_DIRECTORY|O_NOFOLLOW);DIR *d=scan<0?NULL:fdopendir(scan);if(!d) {if(scan>=0)close(scan);return -1;}
     struct dirent *e;int bad=0;
-    while((e=readdir(d))) {if(strncmp(e->d_name,"sdimg_",6)||!strncmp(e->d_name,"sdimg_sce_bu_",13))continue;
+    for(;;) {
+        errno=0;e=readdir(d);
+        if(!e) {if(errno)bad=1;break;}
+        if(strncmp(e->d_name,"sdimg_",6)||!strncmp(e->d_name,"sdimg_sce_bu_",13))continue;
         if(!word(e->d_name+6,63)||p->count==SLOTS) {bad=1;break;}strcpy(p->slots[p->count++],e->d_name+6);}
     closedir(d);if(bad||!p->count)return -1;qsort(p->slots,p->count,sizeof p->slots[0],order);return 0;
+}
+/* The editor reads all slots in sorted order and only edits its own copy.
+ * Refuse even an extra slot created since that copy was loaded. */
+static int editor_inventory(int source,const struct package *p) {
+    struct package *actual=calloc(1,sizeof *actual);
+    if(!actual)return -1;
+    int bad=inventory(source,actual)||actual->count!=p->count;
+    for(unsigned i=0;!bad&&i<p->count;i++)bad=strcmp(actual->slots[i],p->slots[i])!=0;
+    free(actual);
+    return bad?-1:0;
+}
+/* Reuse the source file hashes already calculated while holding the save lock.
+ * The revision stays separate from the portable ZIP and its integrity fields. */
+static int editor_revision(const struct package *p,const char *user,const char *title,
+                           char baseline[][65],char revision[65]) {
+    size_t cap=128+(size_t)p->count*132,used=0;
+    char *text=malloc(cap);
+    if(!text)return -1;
+    int n=snprintf(text,cap,"%s\n%s\n%s\n",user,title,p->version);
+    if(n<0||(size_t)n>=cap) {free(text);return -1;}
+    used=(size_t)n;
+    for(unsigned i=0;i<p->count;i++) {
+        n=snprintf(text+used,cap-used,"%s:%s\n",p->slots[i],baseline[i]);
+        if(n<0||(size_t)n>=cap-used) {free(text);return -1;}
+        used+=(size_t)n;
+    }
+    int bad=digest((const unsigned char *)text,used,revision);
+    free(text);
+    return bad;
 }
 /* Keeps only the named slots (export). Unknown, duplicate or malformed names refuse the export. */
 static int select_slots(struct package *p,const char *only) {
@@ -437,6 +469,12 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
     struct pscloud_slot_batch batch={0};
     const char *only=options?options->only:NULL;int allow_version=options&&options->allow_version,skip_missing=options&&options->skip_missing;
     int create_missing=options&&options->create_missing,not_installed=options&&options->not_installed,uninstalled=0;
+    char *edit=options?options->edit_revision:NULL;
+    if(edit&&((only&&*only)||allow_version||skip_missing||create_missing||not_installed||
+              (options->into&&*options->into)||options->source_current)) {
+        refuse("Edits require the complete original save and game version");
+        return -1;
+    }
     const char *system_root=options&&options->system_root?options->system_root:"";char created[SLOTS][64];unsigned created_count=0;
     struct pscloud_snapshot identity={0};if(strlen(user)>=sizeof identity.user||strlen(title)>=sizeof identity.title)return -1;
     strcpy(identity.user,user);strcpy(identity.title,title);strcpy(identity.slot,"WholeGame");memset(identity.sha256,'0',64);
@@ -539,6 +577,15 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
         if(!mode)p->capacity[i]=(size_t)before[i].st_size;
         total+=(size_t)before[i].st_size;if(total>PSCLOUD_SHARE_LIMIT)goto done;
     }
+    if(edit) {
+        char current[65];
+        if(editor_inventory(source,p)||editor_revision(p,user,title,baseline,current)||
+           (mode&&strcmp(edit,current))) {
+            refuse("The save changed since you loaded this copy. Load the current save and review your edits again");
+            goto done;
+        }
+        if(!mode)memcpy(edit,current,sizeof current);
+    }
     if(pscloud_random_id(id))goto done;
     snprintf(stage_name,sizeof stage_name,"portable-stage-%s",id);if(mkdirat(parent,stage_name,0700))goto done;
     stage=openat(parent,stage_name,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);if(stage<0)goto done;snprintf(stage_path,sizeof stage_path,"%s/%s",root,stage_name);
@@ -551,7 +598,12 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
         marker=1;attempted=0;unmounted=0;if(fsync(parent)||pscloud_mount_begin(&state))goto done;attempted=1;if(pscloud_mount_copy(&state,image,mount))goto done;
         const char *payload=mount;
 #ifdef PSCLOUD_HOST_TEST
-        char fixture[1800];const char *fixtures=getenv("PSCLOUD_TEST_GENERIC_PAYLOADS");if(fixtures) {snprintf(fixture,sizeof fixture,"%s/%s",fixtures,p->slots[i]);payload=fixture;}
+        /* A host fixture stands in for a mounted image. Tests that load again
+         * after a check can give its disposable mount a separate directory. */
+        char fixture[1800];
+        const char *fixtures=mode==1?getenv("PSCLOUD_TEST_CHECK_PAYLOADS"):NULL;
+        if(!fixtures)fixtures=getenv("PSCLOUD_TEST_GENERIC_PAYLOADS");
+        if(fixtures) {snprintf(fixture,sizeof fixture,"%s/%s",fixtures,p->slots[i]);payload=fixture;}
 #endif
         int dir=pscloud_open_directory(payload);struct pscloud_save_meta meta;char metadata[65],after[65];
         bad=dir<0||metadata_read(dir,title,p->slots[i],&meta,metadata);
@@ -601,6 +653,10 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
         int share=pscloud_open_directory(directory);bad=share<0||pscloud_read_archive(share,published,&verified,&verified_size)||pscloud_share_validate(verified,verified_size,title);
         if(share>=0)close(share);
         free(verified);if(bad) {published[0]=0;goto done;}
+    }
+    if(edit&&editor_inventory(source,p)) {
+        refuse("The save slots changed during staging. Load the current save again");
+        goto done;
     }
     if(mode==2&&options&&options->source_current&&
        (!options->sync_file||!options->source_current(user,title,options->sync_file,checksum))) {

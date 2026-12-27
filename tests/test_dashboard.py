@@ -768,6 +768,86 @@ const found=SaveImport.slots(files);const pkg=SaveImport.pack(found,'7.00');fs.w
         self.assertEqual((fixture/SLOT/'ue4savegame.dpx.sav').read_bytes(),b'completed everything'*50)
         self.assertIn(b'\x44'*8,(fixture/SLOT/'sce_sys/param.sfo').read_bytes())  # this console's own identity kept for an existing slot
 
+    def editor_copy(self):
+        self.batch_fixture()
+        status,copy=self.request('/api/share-export',self.selected(slot='WholeGame',closed='live',editor='load'))
+        self.assertEqual(status,200,copy)
+        self.assertRegex(copy['revision'],r'^[0-9a-f]{64}$')
+        return self.selected(slot='WholeGame',closed='yes',editor=copy['revision'],file=copy['file'],sha256=copy['sha256'])
+
+    def test_editor_check_only_updates_the_disposable_mount(self):
+        import shutil, test_sharing
+        staged=self.fixture.root/'disposable'
+        self.batch_fixture(PSCLOUD_TEST_CHECK_PAYLOADS=str(staged))
+        payload=self.fixture.root/'compact'
+        source=payload/SLOT/'ue4savegame.dpx.sav'
+        source.write_bytes(b'Credits\0'+struct.pack('<i',1250))
+        shutil.copytree(payload,staged)
+        args=self.selected(slot='WholeGame',closed='live',editor='load')
+        status,copy=self.request('/api/share-export',args)
+        self.assertEqual(status,200,copy)
+        edited=b'Credits\0'+struct.pack('<i',1700)
+        package=test_sharing.portable(inner=test_sharing.zip_bytes([(source.name,edited)]),
+                                      slots=(SLOT,),title='PPSA02433',version='01.000.002')
+        c=http.client.HTTPConnection('127.0.0.1',self.port,timeout=15)
+        c.request('POST','/api/share-import?'+urllib.parse.urlencode(self.selected(slot='WholeGame')),
+                  package,{'Cookie':self.cookie,'X-PSCloud-Request':'1','Content-Type':'application/zip'})
+        r=c.getresponse()
+        imported=json.loads(r.read())
+        c.close()
+        self.assertEqual(r.status,200,imported)
+        context=self.selected(slot='WholeGame',closed='yes',editor=copy['revision'],
+                              file=imported['file'],sha256=imported['sha256'])
+        status,checked=self.request('/api/share-check',context)
+        self.assertEqual(status,200,checked)
+        self.assertEqual((staged/SLOT/source.name).read_bytes(),edited)
+        self.assertEqual(source.read_bytes(),b'Credits\0'+struct.pack('<i',1250))
+        self.assertEqual(self.image.read_bytes(),self.original)
+        status,again=self.request('/api/share-export',args)
+        self.assertEqual(status,200,again)
+        self.assertEqual(again['revision'],copy['revision'])
+        self.assertEqual(again['sha256'],copy['sha256'])
+
+    def test_editor_rejects_newer_save_at_check_and_at_replacement(self):
+        context=self.editor_copy()
+        updated=self.original[:-1]+b'1'
+        self.image.write_bytes(updated)
+        status,result=self.request('/api/share-check',context)
+        self.assertEqual(status,400,result)
+        self.assertIn('save changed',result['message'])
+        self.assertEqual(self.image.read_bytes(),updated)
+        self.image.write_bytes(self.original)
+        status,result=self.request('/api/share-check',context)
+        self.assertEqual(status,200,result)
+        self.image.write_bytes(updated)
+        status,result=self.request('/api/share-restore',dict(context,confirm='yes'))
+        self.assertEqual(status,400,result)
+        self.assertIn('save changed',result['message'])
+        self.assertEqual(self.image.read_bytes(),updated)
+        self.assertFalse((self.root/'.restore-active').exists())
+
+    def test_editor_proof_binds_original_and_complete_slot_list(self):
+        context=self.editor_copy()
+        self.assertEqual(self.request('/api/share-check',dict(context,editor=''))[0],400)
+        self.assertEqual(self.request('/api/share-check',dict(context,skip_missing='yes'))[0],400)
+        status,result=self.request('/api/share-check',context)
+        self.assertEqual(status,200,result)
+        confirmed=dict(context,confirm='yes')
+        plain=dict(confirmed)
+        del plain['editor']
+        self.assertEqual(self.request('/api/share-restore',plain)[0],400)
+        self.assertEqual(self.request('/api/share-restore',dict(confirmed,editor='0'*64))[0],400)
+        other=self.image.with_name('sdimg_AnotherSlot')
+        other.write_bytes(self.original)
+        status,result=self.request('/api/share-restore',confirmed)
+        self.assertEqual(status,400,result)
+        self.assertIn('save changed',result['message'])
+        self.assertEqual(self.image.read_bytes(),self.original)
+        other.unlink()
+        status,result=self.request('/api/share-restore',confirmed)
+        self.assertEqual(status,200,result)
+        self.assertEqual(result['written'],[SLOT])
+
     def test_live_load_is_for_reading_only(self):
         """The Edit tab may read a save while the game runs (closed=live); checks and replaces may not."""
         status,data=self.request('/api/share-export',self.selected(slot='WholeGame',closed='live'))
@@ -817,6 +897,61 @@ const found=SaveImport.slots(files);const pkg=SaveImport.pack(found,'7.00');fs.w
         self.assertEqual(self.request('/api/live/edit',{'id':str(group),'action':'unfreeze'})[0],200)
         self.assertEqual(self.request('/api/live/edit',{'id':str(group),'action':'remove'})[0],200)
         self.assertEqual(self.request('/api/live/pins')[1]['groups'],[])
+
+    def test_save_cheats_are_separate_per_game_and_profile(self):
+        path='/api/save-cheats?user=1eb70483&title=PPSA02433'
+        other_user='/api/save-cheats?user=1eb70485&title=PPSA02433'
+        other_game='/api/save-cheats?user=1eb70483&title=PPSA00001'
+        for user, title in [('1eb70485','PPSA02433'),('1eb70483','PPSA00001')]:
+            (self.home/user/'savedata_prospero'/title).mkdir(parents=True)
+        status, initial=self.request(path)
+        self.assertEqual(status,200,initial)
+        self.assertEqual(initial['text'],'[]')
+        self.assertEqual(self.request('/api/save-cheats')[0],400)
+        self.assertEqual(self.request('/api/save-cheats?user=1eb70486&title=PPSA02433')[0],400)
+        self.assertEqual(self.request(path,token=False)[0],401)
+
+        def store(route, text, rev, token=True, declared_size=None):
+            c=http.client.HTTPConnection('127.0.0.1',self.port,timeout=12)
+            headers={'Content-Type':'application/json'}
+            if token:headers.update({'Cookie':self.cookie,'X-PSCloud-Request':'1'})
+            if declared_size is not None:
+                headers.update({'Content-Length':str(declared_size),'Expect':'100-continue'})
+            c.request('POST',route+'&revision='+rev,text.encode('utf-8'),headers)
+            r=c.getresponse()
+            r.read()
+            c.close()
+            return r.status
+
+        cheat={'format':'PSCLOUD_SAVE_CHEAT_V1','name':'Crédits +210','title':'PPSA02433','version':'01.000.000',
+               'rules':[{'slot':SLOT,'file':'progress.bin','type':'int32','action':'add','amount':210,
+                         'pattern':'ab'*24+'??'*4+'cd'*32,'offset':24}]}
+        data=json.dumps([cheat],ensure_ascii=False)
+        rev=initial['revision']
+        self.assertEqual(rev,hashlib.sha256(b'[]').hexdigest())
+        # Verify rejection from the declared size before sending any body.
+        # Closing an unread oversized upload can reset some host TCP stacks.
+        self.assertEqual(store(other_game,'',rev,declared_size=65537),400)
+        self.assertEqual(store(other_game,'[\x00]',rev),400)
+        self.assertEqual(store(path,data,rev,False),401)
+        self.assertEqual(store(path,data,rev),200)
+        self.assertEqual(store(path,'[]',rev),409)
+        self.assertEqual(self.request(path)[1]['text'],data)
+        self.assertEqual(self.request(other_user)[1]['text'],'[]')
+        self.assertEqual(self.request(other_game)[1]['text'],'[]')
+        self.assertEqual(self.request('/api/editor-profiles')[1]['text'],'[]')
+        self.assertEqual(store(other_user,'{}',rev),400)
+        limit='['+' '*65534+']'
+        self.assertEqual(store(other_game,limit,rev),200)
+        self.assertEqual(self.request(other_game)[1]['text'],limit)
+        self.process.terminate();self.process.communicate(timeout=5)
+        self.start_server()
+        current=self.request(path)[1]
+        self.assertEqual(current['text'],data)
+        self.assertEqual(current['revision'],hashlib.sha256(data.encode('utf-8')).hexdigest())
+        self.assertEqual(store(path,'[]',current['revision']),200)
+        self.assertEqual(self.request(path)[1]['text'],'[]')
+        self.assertEqual(self.image.read_bytes(),self.original)
 
     def test_editor_profiles_persist_and_reject_stale_browser_revisions(self):
         initial=self.request('/api/editor-profiles')[1]

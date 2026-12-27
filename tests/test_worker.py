@@ -32,40 +32,48 @@ class WorkerTest(unittest.TestCase):
         self.corrupt_upload=False
         parent = self
         class Handler(http.server.BaseHTTPRequestHandler):
+            def empty(self, status):
+                # Delimit empty responses explicitly. Waiting for a TLS close
+                # makes libcurl report a receive error on some test hosts.
+                self.send_response(status)
+                if status not in (204, 304):
+                    self.send_header('Content-Length', '0')
+                self.end_headers()
+
             def do_MKCOL(self):
                 if self.headers.get('Authorization') != 'Basic dXNlcjpwYXNz':
-                    self.send_response(401)
+                    self.empty(401)
                 elif self.path in parent.collections:
-                    self.send_response(405)
+                    self.empty(405)
                 else:
-                    parent.collections.add(self.path);self.send_response(201)
-                self.end_headers()
+                    parent.collections.add(self.path)
+                    self.empty(201)
             def do_PROPFIND(self):
                 if self.headers.get('Authorization') != 'Basic dXNlcjpwYXNz':
-                    self.send_response(401);self.end_headers();return
+                    self.empty(401);return
                 prefix=self.path.rstrip('/')+'/'
                 matches=[p for p in parent.objects if p.startswith(prefix)]
                 if not matches and self.path.rstrip('/')!='/backups' and self.path.rstrip('/') not in parent.collections:
-                    self.send_response(404);self.end_headers();return
+                    self.empty(404);return
                 xml='<d:multistatus xmlns:d="DAV:">'+''.join('<d:response><d:href>'+p+'</d:href></d:response>' for p in matches)+'</d:multistatus>'
                 data=xml.encode();self.send_response(207);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
             def do_GET(self):
                 if self.headers.get('Authorization') != 'Basic dXNlcjpwYXNz':
-                    self.send_response(401); self.end_headers(); return
+                    self.empty(401); return
                 if parent.status != 201:
-                    self.send_response(parent.status); self.end_headers(); return
+                    self.empty(parent.status); return
                 body=parent.objects.get(self.path)
                 if body is None:
-                    self.send_response(404); self.end_headers(); return
+                    self.empty(404); return
                 parent.gets.append(self.path)
                 self.send_response(200)
                 self.send_header('Content-Length',str(len(body)))
                 self.end_headers(); self.wfile.write(body)
             def do_HEAD(self):
                 if self.headers.get('Authorization') != 'Basic dXNlcjpwYXNz':
-                    self.send_response(401);self.end_headers();return
+                    self.empty(401);return
                 if parent.status != 201:
-                    self.send_response(parent.status);self.end_headers();return
+                    self.empty(parent.status);return
                 body=parent.objects.get(self.path)
                 self.send_response(200 if body is not None else 404)
                 if body is not None:self.send_header('Content-Length',str(len(body)))
@@ -74,19 +82,18 @@ class WorkerTest(unittest.TestCase):
                 if self.headers.get('Authorization') != 'Basic dXNlcjpwYXNz':status=401
                 elif parent.status!=201:status=parent.status
                 else:status=204 if parent.objects.pop(self.path,None) is not None else 404
-                self.send_response(status);self.end_headers()
+                self.empty(status)
             def do_PUT(self):
                 body = self.rfile.read(int(self.headers['Content-Length']))
                 if self.headers.get('Authorization') != 'Basic dXNlcjpwYXNz':
-                    self.send_response(401)
+                    self.empty(401)
                 else:
                     status=parent.manifest_status if self.path.endswith('.identity') else parent.status
                     if status == 201:
                         parent.puts.append(self.path)
                         parent.objects[self.path] = (bytes([body[0]^1])+body[1:]) if parent.corrupt_upload and body and not self.path.endswith('.identity') else body
                         if parent.truncate_upload and not self.path.endswith('.identity'):parent.objects[self.path]=body[:-1]
-                    self.send_response(status)
-                self.end_headers()
+                    self.empty(status)
             def log_message(self, *args): pass
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(self.cert, key)

@@ -23,24 +23,50 @@ There is nothing to install on your PC or phone. Send `pscloud-dashboard.elf` to
 console, open the PS5's IP address in a browser, and manage your saves from a desktop,
 tablet or phone.
 
-## What’s new in 0.34.30
+## What’s new in 0.34.32
 
-**My games** lists your saves across profiles. Search by name, profile or game ID,
-filter for games without a local backup, or pick **Saves only** to find a title
-that is no longer installed. Choose a row to see every slot and the active backup
-settings. A local display name changes the label only.
+**Development build on `main`.** Version 0.34.32 passed startup and read-only
+checks on firmware 14.23. The save editor and cheat workflow were tested with
+synthetic saves. The latest tagged dashboard is [0.34.30](https://github.com/bc160201983/ps5-cloud-save/releases/tag/v0.34.30).
+The screenshots below show the 0.34.31 redesign with fictional games and profiles.
 
-**Backups** groups retained copies by day. Select a version to check its date,
-size, location and slot count when available. **View backup** reveals the actions.
-An upload marker records a previous successful transfer. Refresh the game’s
-**Cloud versions** to check what the provider currently holds.
+**Create cheat** turns a reviewed draft into a named shortcut for an offline
+save. In **Edit (beta) → Save file**, choose whether to keep the exact numbers
+or repeat the changes. For example, going from 1,250 credits to 1,700 can
+mean **Set to 1700** or **Add 450**. Starting at 1,490, the two choices
+give 1,700 and 1,940 respectively.
+
+Each profile and game has its own **My cheats** list. Load a fresh copy and
+choose **Add to draft** to see the old and proposed values before checking.
+Creating or reusing a cheat never replaces the original save.
+
+### The Console blue dashboard
+
+**My games** has a cover grid and a compact list. Search by name, profile or
+title ID, filter by **No backup** or **Saves only**, and sort by name,
+installation, last backup or slot count. Select a game to manage its saves.
+On phones, the main navigation stays at the bottom of the screen.
 
 <p align="center">
-  <a href="docs/screenshots/library.png"><img src="docs/screenshots/library.png" width="49%" alt="Compact game list with profile, slot count and backup status"/></a>
-  <a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" width="49%" alt="Backup history with one local copy selected"/></a>
+  <a href="docs/screenshots/library.png"><img src="docs/screenshots/library.png" width="95%" alt="PSCloud game covers with a selected game and its last local backup"/></a>
 </p>
 
-[Screenshots use fictional profiles and games. See the phone layout.](docs/screenshots/library-mobile.png)
+**Edit (beta)** opens the save-file editor first. Compare two copies, select
+specific matches and review the old and new values side by side. Undo a change
+or clear the draft. Checking an edited copy leaves the original in place.
+Replacement requires a separate confirmation and stops if the original changed.
+
+**Backups** groups local copies by day. Select a version to check its profile,
+size, slot count and destination. **View backup** reveals the actions. A past
+upload does not confirm a copy still exists in the cloud. Refresh **Cloud
+versions** in the game to check the provider.
+
+<p align="center">
+  <a href="docs/screenshots/editor.png"><img src="docs/screenshots/editor.png" width="49%" alt="Two sample copies compared and one proposed change awaiting review"/></a>
+  <a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" width="49%" alt="Backup history with the selected archive and its owner"/></a>
+</p>
+
+[Phone layout](docs/screenshots/library-mobile.png) · [Compact list](docs/screenshots/compact.png) · [Game details](docs/screenshots/game.png) · [Storage](docs/screenshots/storage.png) · [Settings](docs/screenshots/settings.png)
 
 ---
 
@@ -65,21 +91,18 @@ An upload marker records a previous successful transfer. Refresh the game’s
 - **Write saves this PS5 does not have yet** *(experimental)*. Missing slots are created the
   way the console creates saves, even when the game is not installed or was never played on
   this profile.
-- **Change values in the running game** *(beta)*. Search for money, health or another
-  number, narrow the results and select verified places. Save them as a named value
-  to set, increase or decrease it whenever you want, without searching again.
-  **Freeze** holds the chosen value until you unfreeze it, remove it, stop PSCloud
-  or close the game. Saved places expire when the game restarts. This extension
-  has not yet been tested in-game on a PS5.
-- **Retain and share edit profiles** *(local candidate)*. Save verified save-field
-  or Live memory signatures under a name such as Money or Health. Export/import
-  the JSON profile for compatible game versions. Save rules queue changes for review;
-  Live rules can relocate and bind values after a restart, then let you Set, adjust
-  or Freeze them. Missing or ambiguous matches stop instead of guessing.
-- **Change values in a save** *(beta)*. Find a number from the game (money, skill points,
-  collectibles) in the save, narrow it down after playing, compare two saves, and change it.
-  Checksums are fixed, and the change goes through the usual check and replace with a rollback
-  copy. Works for games that do not encrypt their own saves.
+- **Create a save cheat** *(beta)*. Save up to 64 numeric changes together,
+  choose an operation per field and reuse them with a matching game version.
+  Export a cheat as JSON or import one for the selected game.
+- **Reuse edit profiles** *(beta)*. Save verified fields under a name and
+  exchange the JSON file with a compatible game version. The editor queues
+  proposed changes for review and stops when it cannot identify a unique match.
+- **Live editor** *(experimental)*. The existing Live panel stays separate from
+  the save-file editor. Freeze remains disabled on the console.
+- **Edit an offline save** *(beta)*. Find exact numbers or rounded decimals,
+  compare the two latest copies and queue changes. PSCloud updates supported
+  checksums and checks the resulting values. Games with encrypted or unfamiliar
+  formats may reject edits. Keep a separate backup.
 - **Sync compares real save times.** Each slot is compared by the time the game saved it,
   from the PS5's own save list, not by file dates.
 - **Your own cloud.** Upload to Nextcloud, ownCloud, Koofr, pCloud, Box, Synology/QNAP and
@@ -102,6 +125,11 @@ An upload marker records a previous successful transfer. Refresh the game’s
 
 ## 🚀 Getting started
 
+For the 0.34.32 development build, open a successful [Build PSCloud payloads
+run on main](https://github.com/bc160201983/ps5-cloud-save/actions/workflows/build.yml?query=branch%3Amain)
+and download the **pscloud-dashboard** artifact. Extract the ZIP, check
+`VERSION` and use its ELF in step 3. For tagged releases, follow the steps below.
+
 1. Start with a compatible PS5 that can already run ELF applications.
 2. **Download** `pscloud-dashboard.elf` from the [latest release](https://github.com/bc160201983/ps5-cloud-save/releases/latest).
 3. **Send it** to the console's ELF loader, for example with
@@ -110,7 +138,7 @@ An upload marker records a previous successful transfer. Refresh the game’s
 5. In **Settings**, optionally connect your cloud. Since 0.34.28 the trusted certificate
    bundle (`/data/pscloud/ca.pem`) is written automatically when it is missing.
 
-**Settings → Updates** checks GitHub for the newest
+**Updates** in Settings checks GitHub for the newest
 published release (once a day, or with **Check for updates**). **Download** gets the
 dashboard and accepts it only when its SHA-256 matches the release's `SHA256SUMS.txt`;
 **Install now** sends it to the ELF loader on the PS5 (port 9021), and the new version takes
@@ -125,8 +153,9 @@ Payloads, then Settings → Autoloader.
 
 ## 🔁 Syncing two PS5s
 
-1. On each console, go to **Cloud settings → Other PS5s on your network** and choose **Find
-   on my network**, then **Add**. You can also type the other console's IP.
+1. Open the other-console settings on each PS5. In 0.34.32, go to **Settings →
+   Other consoles**. Choose **Find on my network**, then **Add**. You can also
+   type the other console's IP.
 2. Under **Link with your other PS5**, pick the matching profile.
 3. Open a game. The banner tells you which console is newer.
 4. Use **Get the newer save** or **Send to my other PS5**, or switch on **Sync this game**.
@@ -138,8 +167,12 @@ PS5 to update saves on this PS5**. A rollback copy is still kept.
 
 ## 🧪 Status
 
-| | |
+| Version or feature | Verification |
 |---|---|
+| **14.23 with 0.34.32** | The dashboard replaced 0.34.31 and served the expected interface. Read-only checks confirmed profile paging, slot counts, backup history and the cheat library revision. Slot lists, preferences, archive names and recorded checksums stayed unchanged. Writing cheats, editing saves, restoring and loading an edited save in-game remain unverified on this firmware. |
+| **0.34.32 host checks** | 60 selected host tests and 27 JavaScript tests passed. Browser tests with synthetic saves covered creation, reload, import, export, draft review, checking and undo. The source files and the exported two-field cheat matched the originals byte for byte. |
+| **14.23 with 0.34.31 (private build)** | The dashboard replaced 0.34.30 and served the exact interface embedded in the build. Read-only checks confirmed profile paging and slot counts. The slot lists, preferences, backup filenames and recorded checksums matched before and after startup. |
+| **0.34.31 host checks** | All 58 selected host tests and 19 JavaScript tests passed. Editing, checking a draft, rejecting a stale copy and replacing a save were tested with synthetic data only. No console save was edited or restored. |
 | **Tested on consoles (7.00 and 11.40)** | Backups and uploads; game-close backup; sharing between 7.00 and 11.40 (Marvel's Wolverine loaded in-game); readable save names; storage view; finding the other PS5 on the network |
 | **Tested on consoles, in parts** | Creating a save container and adding a slot to the PS5's save list (test payloads on 7.00 and 11.40); game keystones are identical across consoles |
 | **Tested only by automated tests** | A full sync or send between two consoles; per-slot save-time comparison; creating missing slots and writing saves of games not installed or never played (system menu and in-game loading not yet checked); changing values in a save (Edit tab); size-only upload check; encryption against a real cloud; USB drives; nightly backup; behaviour in rest mode |
@@ -156,29 +189,33 @@ Each release in the [changelog](CHANGELOG.md) lists exactly what was verified on
 | Named values, batch edits, increase/decrease and freeze | Implemented with host memory-file and HTTP fixtures. Freeze is turned off on the console since 0.34.11 after crashes on 11.40 |
 | Portable save profiles, comparison filters and retained Live signatures (0.34.0) | Implemented with synthetic-save, memory-file and HTTP tests; built by GitHub Actions; PS5 in-game verification pending |
 
-To use it, open a game's **Edit (beta)** tab while it runs. Search, narrow down
-the results, tick the places you verified and choose **Save selected places**
-with a name such as Money. Use its **Set**, **Increase +**, **Decrease −** or
-**Freeze** buttons later. Freeze continues with the browser closed. Saved places
-live only for that game session; memory locations may move even before a restart.
+The **Live** panel is available separately under **Edit (beta)**. Its results
+depend on the running game session. The offline preview uses fictional save
+files and cannot connect to a running game.
 
-Version 0.34.0 adds **Retain profile** beside each verified Live value.
-After restarting the game, use its retained profile's **Relocate & bind** button.
-It looks for unique masked context; it does not write or resume Freeze automatically.
-If context changed or more than one match exists, find and verify the value again,
-then retain it with the same name to refine the profile.
+### Editing a save file in 0.34.32
 
-Since 0.34.23, Retain profile first looks once (up to 5 minutes) for fixed pointer paths
-from the game's own data to the value, the way cheat tables do. With a path, Relocate & bind
-finds the value in a moment after a restart; the bytes around the value must still match,
-otherwise it searches memory as before.
+1. Make an independent backup. Verify the profile and game, open **Edit (beta)**
+   and choose **Load current save** after the game finishes saving.
+2. Select a slot and number type, enter the current value and choose **Find**.
+   After a change in the game, let it save and select **Load again**. Enter the
+   new value and choose **Narrow**, or use **Compare** to see what changed.
+3. Choose only fields you recognize. **Set to**, **Add** and **Subtract** use
+   the loaded value. **Add to draft** shows the result for review.
+4. To reuse the draft, choose **Create cheat**, enter a name and choose
+   **Set exact values**, **Repeat changes** or **Choose per field**. Select
+   **Save cheat**. To remember only the field locations, use **Save these
+   fields as a profile**.
+5. On a new copy, open **My cheats** and choose **Add to draft**. Review
+   every match. A missing or ambiguous match cancels the whole addition.
+6. Close the game and select **Check edited copy**. Verify the profile, title ID
+   and draft before confirming **Replace my save**. A rollback copy is kept.
+   If the save or slot list changed, reload the current save and start again.
 
-For save profiles, load before/after saves and narrow values with **Find** or
-**Find by change**. Add verified changes, name them and choose **Save edit profile**.
-Later, load the current save and use **Queue Set** or **Queue adjustment**. Review,
-close the game, make and check the changed save, then choose replacement. **Export**
-and **Import a shared profile** exchange the rules. Unknown game checksums and
-encryption can prevent edits; this tool does not promise compatibility with all games.
+The editor holds up to two copies in the browser. **Clear copies** discards
+the draft and loaded copies. Saved cheats remain in the library. See the
+[dashboard guide](ps5/DASHBOARD.md#create-and-reuse-a-cheat) for
+search limits, version checks and recovery precautions.
 
 ---
 

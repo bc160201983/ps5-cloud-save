@@ -23,6 +23,9 @@ struct pscloud_share_options {
     struct pscloud_share_result *result; /* optional per-slot outcome for a live restore */
     const char *sync_file;
     int (*source_current)(const char *user,const char *title,const char *file,const char *sha);
+    /* Save editor only. The caller provides 65 bytes. Export fills the revision.
+     * Both the staged check and the final restore require the same revision. */
+    char *edit_revision;
 };
 /* Generic decrypted, multi-slot format; distinct from same-console backups.
  * mode: 0 export, 1 staged check, 2 explicitly confirmed live restore.
