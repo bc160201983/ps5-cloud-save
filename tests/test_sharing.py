@@ -33,7 +33,7 @@ def portable(inner=None,slots=('save1','profile'),title='PPSA10528',version='01.
     return zip_bytes([('manifest.txt',manifest.encode())]+[(f'slot-{i}.zip',inner) for i in range(len(slots))])
 
 class ShareOptions(ctypes.Structure):
-    _fields_=[('only',ctypes.c_char_p),('allow_version',ctypes.c_int),('skip_missing',ctypes.c_int),('create_missing',ctypes.c_int),('not_installed',ctypes.c_int),('into',ctypes.c_char_p),('live',ctypes.c_int),('system_root',ctypes.c_char_p),('result',ctypes.c_void_p)]
+    _fields_=[('only',ctypes.c_char_p),('allow_version',ctypes.c_int),('skip_missing',ctypes.c_int),('create_missing',ctypes.c_int),('not_installed',ctypes.c_int),('into',ctypes.c_char_p),('live',ctypes.c_int),('system_root',ctypes.c_char_p),('result',ctypes.c_void_p),('sync_file',ctypes.c_char_p),('source_current',ctypes.c_void_p)]
 
 class GenericSharingTests(unittest.TestCase):
     @classmethod
@@ -47,6 +47,18 @@ class GenericSharingTests(unittest.TestCase):
 
     def validate(self,data,title=b'PPSA10528'):
         return self.lib.pscloud_share_validate(ctypes.create_string_buffer(data),len(data),title)
+
+    def test_sync_times_cover_exact_archive_slots_once(self):
+        package=portable()
+        check=self.lib.pscloud_share_validate_times
+        check.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.c_char_p,ctypes.c_char_p]
+        def valid(times):
+            return not check(ctypes.create_string_buffer(package),len(package),b'PPSA10528',times)
+        self.assertTrue(valid(b'profile:2;save1:1'))
+        self.assertTrue(valid(b'save1:2;profile:1'))
+        for times in (b'',b'profile:1',b'save1:1;save1:2',b'save1:1;other:2',b'profile:1;save1:2;extra:3',
+                      b'profile:1;save1:2;',b'profile:1;save1:0',b'profile:1;save1:99999999999999999999'):
+            with self.subTest(times=times):self.assertFalse(valid(times))
 
     def test_general_nested_multiple_slot_package(self):
         self.assertEqual(self.validate(portable()),0)

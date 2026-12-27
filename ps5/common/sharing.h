@@ -21,6 +21,8 @@ struct pscloud_share_options {
     int live;           /* export only: the game may be running; a copy of each save file is read */
     const char *system_root; /* "" on the PS5; tests point it at a folder (save list database) */
     struct pscloud_share_result *result; /* optional per-slot outcome for a live restore */
+    const char *sync_file;
+    int (*source_current)(const char *user,const char *title,const char *file,const char *sha);
 };
 /* Generic decrypted, multi-slot format; distinct from same-console backups.
  * mode: 0 export, 1 staged check, 2 explicitly confirmed live restore.
@@ -32,6 +34,8 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,
                       const struct pscloud_share_options *options,
                       char published[128],char checksum[65]);
 int pscloud_share_validate(const unsigned char *archive,size_t size,const char *title);
+/* For peer snapshots, require an exact one-to-one archive/slot-time match. */
+int pscloud_share_validate_times(const unsigned char *archive,size_t size,const char *title,const char *times);
 /* Reason for the last refusal (empty when none was recorded). */
 const char *pscloud_share_error(void);
 int pscloud_firmware_valid(unsigned fw);

@@ -1513,11 +1513,13 @@ static int sync_state(const char *user,const char *title,struct cloud_version *n
         for(int k=0;k<peer_count;k++) {int r=peer_latest(peers[k],linked[i],title,&v);if(r<0)unreachable=1;else if(r&&v.created>newest_other->created) {*newest_other=v;any_other=1;}}
     }
     memset(cloud.password,0,sizeof cloud.password);
-    /* Over the network, compare the actual saves: when the game last wrote each slot on each PS5. */
+    /* Never pick an arbitrary sender when multiple live libraries match. */
+    int comparison=-1;
     for(int k=0;k<peer_count;k++)for(int i=0;i<n;i++) {
         int nt=peer_slots(peers[k],linked[i],title,there,SYNC_SLOTS);
         if(nt==SYNC_INVENTORY_ERROR)return SYNC_INCOMPLETE;
         if(nt<=0)continue;
+        if(comparison>=0)return SYNC_INCOMPLETE;
         struct slot_compare c;compare_slots(here,nh,there,nt,&c);
         if(strcmp(newest_other->peer,peers[k])||strcmp(newest_other->user,linked[i])) { /* fetch from this PS5; it backs up first */
             struct cloud_version found;if(peer_latest(peers[k],linked[i],title,&found)>0)*newest_other=found;
@@ -1525,8 +1527,9 @@ static int sync_state(const char *user,const char *title,struct cloud_version *n
         }
         newest_other->created=c.there_max;*local_time=c.here_max;
         int here_count=c.here_newer+c.only_here,there_count=c.there_newer+c.only_there;
-        return here_count&&there_count?SYNC_CONFLICT:there_count?SYNC_CLOUD:here_count?SYNC_LOCAL:SYNC_IN;
+        comparison=here_count&&there_count?SYNC_CONFLICT:there_count?SYNC_CLOUD:here_count?SYNC_LOCAL:SYNC_IN;
     }
+    if(comparison>=0)return comparison;
     if(!any_other&&n&&unreachable)return SYNC_OFFLINE; /* cannot tell: the other PS5 did not answer */
     if(!any_other&&n)return *local_time?SYNC_ONLY_HERE:SYNC_NONE; /* linked, but the other side has no copy */
     if(!got&&!any_other)return SYNC_NONE;
@@ -1582,7 +1585,7 @@ static int sync_fetch(const char *user,const char *title,char file[128],char sha
     int archived=request->archive&&*request->archive;
     int conflict=state==SYNC_CONFLICT&&request->allow_conflict;
     if(state==SYNC_INCOMPLETE) {snprintf(why,why_max,"Cannot compare all save slots. Update both consoles or check the save inventory");return -1;}
-    if(!conflict&&state!=SYNC_CLOUD) {snprintf(why,why_max,"No verified newer save. Refresh the comparison before replacing");return -1;}
+    if(!archived&&!conflict&&state!=SYNC_CLOUD) {snprintf(why,why_max,"No verified newer save. Refresh the comparison before replacing");return -1;}
     if((request->peer&&strcmp(other.peer,request->peer))||(request->user&&strcmp(other.user,request->user))) {
         snprintf(why,why_max,"The source PS5 or linked profile changed. Compare saves again");return -1;
     }
@@ -1630,7 +1633,7 @@ static int sync_fetch(const char *user,const char *title,char file[128],char sha
     }
     int sealed=status==200?pscloud_decrypt_if_needed(data,&r.size):0;
     if(sealed) {free(data);snprintf(why,why_max,sealed==-2?"This cloud save is encrypted. Enter your encryption password in Cloud settings":"Wrong encryption password, or the cloud copy is damaged");return -1;}
-    if(status!=200||pscloud_verify_hash(data,r.size,other.sha)||pscloud_share_validate(data,r.size,title)) {free(data);snprintf(why,why_max,"Cloud save could not be downloaded or did not verify");return -1;}
+    if(status!=200||pscloud_verify_hash(data,r.size,other.sha)||pscloud_share_validate_times(data,r.size,title,*slot_times?slot_times:NULL)) {free(data);snprintf(why,why_max,"Cloud save could not be downloaded or did not verify");return -1;}
     if((*slot_times&&(inventory_times(other.peer,other.user,title,check_times)<=0||strcmp(slot_times,check_times)))||
        inventory_times(NULL,user,title,check_times)<0||strcmp(local_times,check_times)) {
         free(data);snprintf(why,why_max,"The saves changed during download. Compare again");return -1;
@@ -1694,9 +1697,29 @@ static int sync_still_current(const char *user,const char *title,const char *fil
     struct cloud_version other;long long local=0;
     webdav_quiet=1;int state=sync_state(user,title,&other,&local);webdav_quiet=0;
     if(strcmp(other.user,p.from)||strcmp(other.peer,p.peer))return 0;
+    if(!strcmp(p.mode,"stored"))return state!=SYNC_INCOMPLETE&&*p.peer&&!strcmp(other.file,p.source)&&!strcmp(other.sha,sha)&&!*p.times;
     if(state!=SYNC_CLOUD&&!(state==SYNC_CONFLICT&&!strcmp(p.mode,"conflict")))return 0;
-    if(!*p.peer||!strcmp(p.mode,"stored"))return !strcmp(other.file,p.source)&&!strcmp(other.sha,sha)&&!*p.times;
+    if(!*p.peer)return !strcmp(other.file,p.source)&&!strcmp(other.sha,sha)&&!*p.times;
     return *p.times&&inventory_times(p.peer,p.from,title,check)>0&&!strcmp(check,p.times);
+}
+/* A long staged check can outlive the comparison. The destination itself
+ * is rechecked in commit_run. Do not include newly staged slots in the
+ * original inventory when revalidating the source here. */
+static int sync_source_current(const char *user,const char *title,const char *file,const char *sha) {
+    struct sync_pending p;
+    if(sync_record(user,title,&p)||strcmp(file,p.file)||strcmp(sha,p.sha)||strcmp(p.title,title))return 0;
+    if(*p.peer&&strcmp(p.mode,"stored")) {
+        char times[SYNC_TIMES];
+        return *p.times&&inventory_times(p.peer,p.from,title,times)>0&&!strcmp(times,p.times);
+    }
+    struct cloud_version source={0};int found;
+    if(*p.peer)found=peer_latest(p.peer,p.from,title,&source);
+    else {
+        struct settings cloud={0};if(pscloud_configure(cloudpath,&cloud))return 0;
+        webdav_quiet=1;found=cloud_newest(&cloud,p.from,title,&source);webdav_quiet=0;
+        memset(cloud.password,0,sizeof cloud.password);
+    }
+    return found>0&&!strcmp(source.file,p.source)&&!strcmp(source.sha,p.sha);
 }
 static void sync_after_restore(const char *user,const char *title,const char *file,const char *sha) {
     struct sync_pending p;
@@ -1769,7 +1792,7 @@ static void sync_tick(void) {
             int bad=sync_fetch(u->d_name,copy[i].title,file,sha,why,sizeof why,&request);
             if(!bad&&copy[i].auto_apply&&!pscloud_restore_blocked(0)) {
                 char published[128],check[65];unsigned char *data=NULL;size_t size=0;char share[1400];snprintf(share,sizeof share,"%s/share",root);int dir=pscloud_open_directory(share);
-                struct pscloud_share_options options={.create_missing=1,.system_root=system_root};
+                struct pscloud_share_options options={.create_missing=1,.system_root=system_root,.source_current=sync_source_current,.sync_file=file};
                 bad=!sync_still_current(u->d_name,copy[i].title,file,sha)||dir<0||pscloud_read_archive(dir,file,&data,&size)||
                     pscloud_verify_hash(data,size,sha)||pscloud_share_game(home,root,appmeta,u->d_name,copy[i].title,2,data,size,&options,published,check);free(data);if(dir>=0)close(dir);
                 if(!bad) {sync_after_restore(u->d_name,copy[i].title,file,sha);pscloud_notify("Updated %s with your newer save from the cloud",name);}
@@ -1854,7 +1877,7 @@ static void peer_push(int sock,const char *query,const char *from_ip) {
     if(bad) {pthread_mutex_unlock(&operation_mutex);char msg[400];snprintf(msg,sizeof msg,"The other PS5 could not use it: %s",why);reject(sock,400,msg);return;}
     if(!strcmp(replace,"1")&&remote_replace_allowed()&&!pscloud_restore_blocked(0)) {
         char share[1400],published[128],check[65];snprintf(share,sizeof share,"%s/share",root);int dir=pscloud_open_directory(share);unsigned char *data=NULL;size_t size=0;
-        struct pscloud_share_options options={.create_missing=1,.system_root=system_root};char installed_version[32];
+        struct pscloud_share_options options={.create_missing=1,.system_root=system_root,.source_current=sync_source_current,.sync_file=file};char installed_version[32];
         options.not_installed=pscloud_app_version(appmeta,title,installed_version,sizeof installed_version)!=0; /* this console allowed remote replaces */
         bad=!sync_still_current(to,title,file,sha)||dir<0||pscloud_read_archive(dir,file,&data,&size)||
             pscloud_verify_hash(data,size,sha)||pscloud_share_game(home,root,appmeta,to,title,2,data,size,&options,published,check);
@@ -2437,10 +2460,11 @@ static void action(int sock,const char *path,const char *form) {
             if(parameter(form,"file",file,sizeof file)||strncmp(file,"portable-",9)||strchr(file,'/')||strchr(file,'\\')||
                parameter(form,"sha256",expected,sizeof expected)||strlen(expected)!=64||dir<0||pscloud_read_archive(dir,file,&data,&size)||pscloud_verify_hash(data,size,expected)) {free(data);if(dir>=0)close(dir);message(sock,400,"Selected shared package changed or is unavailable");return;}
         }
+        int synced=0;
         if(restoring) {
             char proof[240],checked[80]={0};snprintf(proof,sizeof proof,"%s.check-%s",file,chosen.user);
             int fd=openat(dir,proof,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);ssize_t length=fd>=0?read(fd,checked,sizeof checked-1):-1;if(fd>=0)close(fd);
-            int synced=length==70&&!strcmp(checked+64,"\nSYNC\n");
+            synced=length==70&&!strcmp(checked+64,"\nSYNC\n");
             int valid=(length==64||synced)&&!memcmp(checked,expected,64);
             if(synced&&valid&&!sync_still_current(chosen.user,chosen.title,file,expected)) {
                 free(data);close(dir);message(sock,409,"The source, destination or save inventory changed. Compare again before replacing");return;
@@ -2453,6 +2477,7 @@ static void action(int sock,const char *path,const char *form) {
         struct pscloud_share_options options={.only=only,.system_root=system_root,.live=live,.result=restoring?&outcome:NULL};char into[1024]="";
         if(!exporting&&strstr(form,"into=")&&(parameter(form,"into",into,sizeof into)||strspn(into,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-=,")!=strlen(into))) {free(data);if(dir>=0)close(dir);message(sock,400,"Invalid save choice");return;}
         options.into=into;
+        if(synced) {options.sync_file=file;options.source_current=sync_source_current;}
         if(!exporting) {
             options.allow_version=!parameter(form,"allow_version",flag,sizeof flag)&&!strcmp(flag,"yes");
             options.skip_missing=!parameter(form,"skip_missing",flag,sizeof flag)&&!strcmp(flag,"yes");
@@ -2465,7 +2490,7 @@ static void action(int sock,const char *path,const char *form) {
                 pscloud_log("WARN","Restore for %s wrote %u slots, skipped %u, failed %u. Sync was not advanced",chosen.title,outcome.written,outcome.skipped,outcome.failed);
                 if(outcome.skipped||outcome.failed)pscloud_notify("Partial restore for %s. Check Activity",chosen.title);
             } else {
-                sync_after_restore(chosen.user,chosen.title,file,sha);
+                if(synced)sync_after_restore(chosen.user,chosen.title,file,sha);
                 pscloud_notify("Save replaced for %s. The previous save is kept for rollback",chosen.title);
             }
             close(dir);restore_outcome(sock,&outcome,file,sha);return;

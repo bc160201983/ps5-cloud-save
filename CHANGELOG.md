@@ -26,7 +26,9 @@ The current overview is in [README.md](README.md).
 - Compare all supported slots, up to 128 per game. Incomplete inventories block
   sync. Network sync requires a fresh, checked snapshot from the selected peer
   and profile. A dated archive requires a separate manual choice. Recheck the
-  source and destination before replacement.
+  source and destination before replacement. Verify that every slot in the
+  downloaded archive has exactly one timestamp and recheck the source again
+  after staging. Multiple matching live libraries block automatic replacement.
 - Document the [scope of the 11.40 to 7.00 test](docs/compatibility.md)
   for [#7](https://github.com/bc160201983/ps5-cloud-save/issues/7).
   Refresh the packaged guide and retain the pinned 14.23 SDK runtime.

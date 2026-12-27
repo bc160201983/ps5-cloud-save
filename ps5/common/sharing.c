@@ -126,11 +126,30 @@ static const unsigned char *sys_file(const struct entry *sys,const char *name,si
     for(unsigned i=0;i<n;i++)if(!strcmp(files[i].name,name)) {*size=files[i].size;return files[i].data;}
     return NULL;
 }
-int pscloud_share_validate(const unsigned char *a,size_t size,const char *title) {
+static int matching_slot_times(const struct package *p,const char *times) {
+    unsigned char used[SLOTS]={0};
+    for(unsigned i=0;i<p->count;i++) {
+        const char *colon=strchr(times,':');if(!colon||colon==times||colon-times>63)return 0;
+        size_t n=(size_t)(colon-times);
+        unsigned j=0;while(j<p->count&&(strlen(p->slots[j])!=n||memcmp(p->slots[j],times,n)))j++;
+        if(j==p->count||used[j])return 0;
+        used[j]=1;
+        if(colon[1]<'1'||colon[1]>'9')return 0;
+        errno=0;char *end=NULL;long long when=strtoll(colon+1,&end,10);
+        if(errno||when<=0||*end!=(i+1==p->count?'\0':';'))return 0;
+        if(*end)times=end+1;
+    }
+    return 1;
+}
+int pscloud_share_validate_times(const unsigned char *a,size_t size,const char *title,const char *times) {
     /* Avoid hashing entire legacy encrypted images just to detect their type. */
     if(size<42||u32(a)!=0x04034b50||u16(a+26)!=12||memcmp(a+30,"manifest.txt",12))return -1;
     struct package *p=calloc(1,sizeof *p);if(!p)return -1;
-    int bad=!pscloud_title_valid(title)||package_parse(a,size,title,p);free(p);return bad?-1:0;
+    int bad=!pscloud_title_valid(title)||package_parse(a,size,title,p)||(times&&!matching_slot_times(p,times));
+    free(p);return bad?-1:0;
+}
+int pscloud_share_validate(const unsigned char *a,size_t size,const char *title) {
+    return pscloud_share_validate_times(a,size,title,NULL);
 }
 static int copy_fd(int input,int output) {
     if(lseek(input,0,SEEK_SET)<0)return -1;
@@ -582,6 +601,11 @@ int pscloud_share_game(const char *home,const char *root,const char *appmeta,con
         int share=pscloud_open_directory(directory);bad=share<0||pscloud_read_archive(share,published,&verified,&verified_size)||pscloud_share_validate(verified,verified_size,title);
         if(share>=0)close(share);
         free(verified);if(bad) {published[0]=0;goto done;}
+    }
+    if(mode==2&&options&&options->source_current&&
+       (!options->sync_file||!options->source_current(user,title,options->sync_file,checksum))) {
+        refuse("The checked sync source changed during staging. Compare the saves again");
+        goto done;
     }
     if(mode==2&&commit(parent,source,stage,p,before,baseline,id,stage_path,user,title,checksum)) {if(!*share_error)refuse("Live replacement stopped. Check Activity and the rollback files before retrying");goto done;}
     if(mode==2&&outcome) {

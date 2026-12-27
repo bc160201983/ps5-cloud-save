@@ -724,7 +724,9 @@ async function loadRunning(){
    $('nowplayingNote').textContent=closeDescription(r.on_close);
   }
   runningTitle=r.running?r.title:'';markRunning();$('nowplaying').classList.toggle('hidden',!r.running);
- }catch(e){runningTitle='';markRunning();$('nowplaying').classList.add('hidden');}
+  if(!r.known)$('closeNote').textContent='Waiting for PS5 game status';
+  else $('closeNote').textContent=preferences.game_close_backup?'Backup on close is on globally':'Backup on close is off globally';
+ }catch(e){runningTitle='';markRunning();$('nowplaying').classList.add('hidden');$('closeNote').textContent='Game status unavailable';}
  runningTimer=setTimeout(loadRunning,10000);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadRunning();});
@@ -883,7 +885,7 @@ async function loadSync(g){const box=$('syncBanner');box.className='syncbanner';
  const net=r.cloud&&r.cloud.source==='network',ip=net?r.cloud.peer.replace(/:8082$/,''):'';
  const where=net?'on your PS5 '+(r.cloud.firmware||'')+' ('+ip+')':'in the cloud',who=(r.cloud&&r.cloud.name)||'your other PS5';
  let tone,title,text;
- if(r.state==='incomplete'){[tone,title,text]=['warn','Sync comparison incomplete','PSCloud could not compare every save slot. Automatic replacement is paused. Refresh both consoles and try again.'];}
+ if(r.state==='incomplete'){[tone,title,text]=['warn','Sync comparison incomplete','Check for missing slots, an older peer, or more than one linked console with this game. Automatic replacement is paused.'];}
  else if(r.state==='unknown'){[tone,title,text]=['muted','Sync is not set up','Add your other PS5 under Other PS5s on your network, or connect a cloud, in Cloud settings.'];}
  else if(!r.links&&!r.other_found){[tone,title,text]=['muted','Not linked yet','Link this profile with your profile on the other PS5 in Cloud settings, then this shows which one is newer.'];}
  else if(r.state==='other_offline'){[tone,title,text]=['muted','Other PS5 not reachable','Your other PS5 did not answer. Turn it on and start PSCloud there, then open this game again.'];}

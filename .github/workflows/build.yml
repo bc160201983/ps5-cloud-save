@@ -20,7 +20,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 llvm-18-dev
       - name: Install pinned PS5 SDK and TLS libraries
         run: |
-          curl --fail --location --retry 3 https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/v0.40.2/ps5-payload-dev.tar.gz -o "$RUNNER_TEMP/ps5-libs.tar.gz"
+          # Transient release-asset HTTP errors can occur before the transfer starts.
+          # Only the pinned, checksum-verified archive is accepted.
+          curl --fail --location --retry 3 --retry-all-errors --retry-delay 5 https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/v0.40.2/ps5-payload-dev.tar.gz -o "$RUNNER_TEMP/ps5-libs.tar.gz"
           echo "a85f65de418a8e6a898c6c3e3c870d50fff7618a200e4dd59ea9692af6ecec4d  $RUNNER_TEMP/ps5-libs.tar.gz" | sha256sum --check
           sudo tar -xzf "$RUNNER_TEMP/ps5-libs.tar.gz" -C /
           SDK="/opt/ps5-payload-sdk"
