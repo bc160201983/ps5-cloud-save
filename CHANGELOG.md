@@ -36,12 +36,23 @@ The current overview is in [README.md](README.md).
   for [#7](https://github.com/bc160201983/ps5-cloud-save/issues/7).
   Refresh the packaged guide and retain the pinned 14.23 SDK runtime.
 
-**Verification.** Local synthetic tests exercised missing app metadata, game
-closure and relaunch, rollback, failed and partial restores, 260 titles, a
-300-slot library entry and 64, 65, 128 and over-limit sync comparisons. The
-two dashboard views were checked at desktop and phone widths. The 13.60
-reports still need confirmation on affected hardware. No console restore
-or in-game reload has been verified with this build.
+**Verified on firmware 14.23.** The dashboard started and served the bundled
+interface. The save inventory and preferences matched before and after the
+update. With the game closed and saves unmounted, one manual compact backup
+succeeded. History showed a new local copy reporting eight slots and retained
+the earlier copies. The log reported unchanged originals. Browser checks
+covered search, opening the correct profile for a shared title, the effective
+backup setting and the library and history layouts at desktop and phone widths.
+
+**Host verification.** [Both builds and all 228 Linux tests passed](https://github.com/bc160201983/ps5-cloud-save/actions/runs/52101504125).
+Synthetic cases exercised missing app metadata, game closure and relaunch,
+rollback, failed and partial restores, 260 titles, a 300-slot library entry
+and 64, 65, 128 and over-limit sync comparisons.
+
+**Still unverified.** The 13.60 reports need confirmation on affected hardware.
+The 14.23 test did not independently verify archive contents, restore a save,
+load it in a game, trigger automatic backup on close, upload to a provider or
+sync between physical consoles.
 
 ## Version 0.34.29 — firmware 14.23 SDK compatibility
 
