@@ -98,7 +98,8 @@ PSCloud brings together everything you need to keep your progress safe:
   been checked on a temporary copy, and a rollback copy of your current save is always
   kept.
 - **Runs on your firmware.** Any firmware the PS5 payload SDK supports (1.00 to 14.23).
-  Firmware 14.23 support is included in builds from 0.34.29; console verification is pending.
+  Firmware 14.23 support is included from 0.34.29; dashboard startup is console-tested,
+  while backup, sharing and restore verification on that firmware is pending.
 
 ---
 
@@ -145,7 +146,7 @@ PS5 to update saves on this PS5**. A rollback copy is still kept.
 | **Tested on consoles (7.00 and 11.40)** | Backups and uploads; game-close backup; sharing between 7.00 and 11.40 (Marvel's Wolverine loaded in-game); readable save names; storage view; finding the other PS5 on the network |
 | **Tested on consoles, in parts** | Creating a save container and adding a slot to the PS5's save list (test payloads on 7.00 and 11.40); game keystones are identical across consoles |
 | **Tested only by automated tests** | A full sync or send between two consoles; per-slot save-time comparison; creating missing slots and writing saves of games not installed or never played (system menu and in-game loading not yet checked); changing values in a save (Edit tab); size-only upload check; encryption against a real cloud; USB drives; nightly backup; behaviour in rest mode |
-| **Firmware** | Tested on 7.00 and 11.40. Builds include upstream SDK support through 14.23 (since 0.34.29), but other firmware, including 14.23, has not been verified on a console; the dashboard says so. |
+| **Firmware** | Save workflows tested on 7.00 and 11.40. Builds include upstream SDK support through 14.23 (since 0.34.29). On 14.23, dashboard startup and read-only page/state requests are console-verified; backup, sharing and restore remain unverified, so the dashboard still marks it untested. Other firmware remains unverified. |
 
 Each release in the [changelog](CHANGELOG.md) lists exactly what was verified on a console.
 

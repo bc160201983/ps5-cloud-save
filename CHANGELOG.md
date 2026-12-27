@@ -13,8 +13,12 @@ The current overview is in [README.md](README.md).
   Firmware 14.23 remains marked untested in the dashboard and uses compact backups.
 - Host regression cases cover 14.23 version reporting, the untested status, enforced
   compact backups, sharing-package validation and cross-firmware export/check handling.
-- Console startup, backup, sharing and restore on 14.23 have not been verified. The
-  runtime update does not establish that the console's save APIs behave identically.
+  Both payload build jobs passed; the Linux suite ran 213 tests successfully (one skipped).
+- Console-verified on 14.23: sent the rebuilt dashboard to an existing ELF loader,
+  received its ready message, loaded the dashboard page (HTTP 200), and confirmed
+  version 0.34.29 / firmware 14.23 through the read-only state API.
+  Backup, sharing and restore on 14.23 have not been verified. The runtime update does
+  not establish that the console's save APIs behave identically.
 
 ## Version 0.34.28 — updates over the internet
 
