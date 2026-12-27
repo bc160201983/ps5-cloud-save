@@ -101,12 +101,14 @@ class DashboardTests(unittest.TestCase):
     def test_any_firmware_starts_untested_ones_are_flagged_and_always_use_compact(self):
         status,data=self.request('/api/state');self.assertEqual((data['firmware'],data['firmware_tested']),('11.40',True))
         self.assertFalse(self.request('/api/preferences')[1]['compact_required'])
-        self.process.terminate();self.process.communicate(timeout=5)
-        self.start_server(PSCLOUD_TEST_FIRMWARE='09600000')
-        status,data=self.request('/api/state');self.assertEqual(status,200)
-        self.assertEqual((data['firmware'],data['firmware_tested']),('9.60',False))
-        status,data=self.request('/api/preferences',{'auto_upload':'0','activity_refresh':'1','compact_backups':'0'});self.assertEqual(status,200)
-        self.assertEqual((data['compact_backups'],data['compact_required']),(True,True))
+        for firmware,shown in (('09600000','9.60'),('14230000','14.23')):
+            with self.subTest(firmware=shown):
+                self.process.terminate();self.process.communicate(timeout=5)
+                self.start_server(PSCLOUD_TEST_FIRMWARE=firmware)
+                status,data=self.request('/api/state');self.assertEqual(status,200)
+                self.assertEqual((data['firmware'],data['firmware_tested']),(shown,False))
+                status,data=self.request('/api/preferences',{'auto_upload':'0','activity_refresh':'1','compact_backups':'0'});self.assertEqual(status,200)
+                self.assertEqual((data['compact_backups'],data['compact_required']),(True,True))
 
     def test_activity_log_waits_for_changes_and_answers_when_one_happens(self):
         import threading

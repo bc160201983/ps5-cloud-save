@@ -166,7 +166,7 @@ class GenericSharingTests(unittest.TestCase):
                     with zipfile.ZipFile(io.BytesIO(z.read(slot))) as inner:self.assertFalse(any('sce_sys' in n for n in inner.namelist()))
 
     def test_packages_from_any_firmware_accepted_and_malformed_firmware_rejected(self):
-        for firmware in ('01000000','04510000','09600000','11400000','13600000'):
+        for firmware in ('01000000','04510000','09600000','11400000','13600000','14230000'):
             with self.subTest(firmware=firmware):self.assertEqual(self.validate(portable(firmware=firmware)),0)
         for firmware in ('00000000','1a000000','091a0000','11400001'):
             with self.subTest(firmware=firmware):self.assertNotEqual(self.validate(portable(firmware=firmware)),0)
@@ -174,13 +174,15 @@ class GenericSharingTests(unittest.TestCase):
     def test_untested_firmware_exports_and_checks_with_its_own_firmware_recorded(self):
         old=os.environ.get('PSCLOUD_TEST_FIRMWARE')
         try:
-            os.environ['PSCLOUD_TEST_FIRMWARE']='09600000'
-            with tempfile.TemporaryDirectory() as tmp:
-                f=self.fixture(Path(tmp));result,file,_=self.run_share(f,0);self.assertEqual(result,0)
-                with zipfile.ZipFile(io.BytesIO((f[1]/'share'/file).read_bytes())) as z:self.assertIn('SOURCE_FIRMWARE=09600000\n',z.read('manifest.txt').decode())
-            with tempfile.TemporaryDirectory() as tmp:
-                f=self.fixture(Path(tmp));self.assertEqual(self.run_share(f,1,portable(firmware='13600000'))[0],0)
-                self.assertEqual((f[3]/'sdimg_save1').read_bytes(),b'\x02'+b'\0'*8191)
+            for firmware in ('09600000','14230000'):
+                with self.subTest(firmware=firmware):
+                    os.environ['PSCLOUD_TEST_FIRMWARE']=firmware
+                    with tempfile.TemporaryDirectory() as tmp:
+                        f=self.fixture(Path(tmp));result,file,_=self.run_share(f,0);self.assertEqual(result,0)
+                        with zipfile.ZipFile(io.BytesIO((f[1]/'share'/file).read_bytes())) as z:self.assertIn('SOURCE_FIRMWARE='+firmware+'\n',z.read('manifest.txt').decode())
+                    with tempfile.TemporaryDirectory() as tmp:
+                        f=self.fixture(Path(tmp));self.assertEqual(self.run_share(f,1,portable(firmware='13600000'))[0],0)
+                        self.assertEqual((f[3]/'sdimg_save1').read_bytes(),b'\x02'+b'\0'*8191)
             os.environ['PSCLOUD_TEST_FIRMWARE']='1a000000'
             with tempfile.TemporaryDirectory() as tmp:
                 f=self.fixture(Path(tmp));self.assertNotEqual(self.run_share(f,0)[0],0)

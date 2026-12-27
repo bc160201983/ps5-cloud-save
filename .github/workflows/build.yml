@@ -7,13 +7,17 @@ on:
   pull_request:
 permissions:
   contents: read
+env:
+  # First upstream SDK revision with 14.23 support; keep builds reproducible.
+  SDK_RUNTIME_REV: 6dfb63e80473652badecb1bbe56897a884fd0733
+  SDK_RUNTIME_SHA256: 13162abb942c5b08e70b7b08f621f7c783f4c08283c738af61bb568435da32a6
 jobs:
   upload:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install compiler
-        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 llvm-18-dev
       - name: Install pinned PS5 SDK and TLS libraries
         run: |
           curl --fail --location --retry 3 https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/v0.40.2/ps5-payload-dev.tar.gz -o "$RUNNER_TEMP/ps5-libs.tar.gz"
@@ -22,13 +26,21 @@ jobs:
           SDK="/opt/ps5-payload-sdk"
           test -f "$SDK/toolchain/prospero.mk"
           echo "PS5_PAYLOAD_SDK=$SDK" >> "$GITHUB_ENV"
+      - name: Build and install pinned upstream SDK runtime (14.23)
+        run: |
+          curl --fail --location --retry 3 "https://codeload.github.com/ps5-payload-dev/sdk/tar.gz/$SDK_RUNTIME_REV" -o "$RUNNER_TEMP/sdk-runtime.tar.gz"
+          echo "$SDK_RUNTIME_SHA256  $RUNNER_TEMP/sdk-runtime.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/sdk-runtime"
+          tar -xzf "$RUNNER_TEMP/sdk-runtime.tar.gz" -C "$RUNNER_TEMP/sdk-runtime" --strip-components=1 "sdk-$SDK_RUNTIME_REV/Makefile.inc" "sdk-$SDK_RUNTIME_REV/crt"
+          make -C "$RUNNER_TEMP/sdk-runtime/crt" LLVM_CONFIG=/usr/bin/llvm-config-18
+          sudo make -C "$RUNNER_TEMP/sdk-runtime/crt" LLVM_CONFIG=/usr/bin/llvm-config-18 DESTDIR="$PS5_PAYLOAD_SDK" install
       - name: Report firmware coverage of the pinned SDK (informational)
         run: |
           # The SDK kernel helpers only start on firmware listed in its switch; PSCloud accepts all of them.
           python3 - "$PS5_PAYLOAD_SDK" <<'EOF'
           import pathlib,sys
           blob=b''.join(p.read_bytes() for p in pathlib.Path(sys.argv[1]).rglob('*') if p.is_file() and p.suffix in ('.a','.o','.c'))
-          for fw in (0x1000000,0x4510000,0x7000000,0x9600000,0x10010000,0x11400000,0x12700000,0x13000000,0x13600000):
+          for fw in (0x1000000,0x4510000,0x7000000,0x9600000,0x10010000,0x11400000,0x12700000,0x13000000,0x13600000,0x14230000):
               found=fw.to_bytes(4,'little') in blob or (b'0x%x'%fw) in blob
               print('%x.%02x' % (fw>>24,(fw>>16)&255), 'present' if found else 'NOT FOUND')
           EOF
@@ -122,7 +134,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install compiler
-        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 unzip
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 llvm-18 llvm-18-dev unzip
       - name: Install PS5 payload SDK v0.43
         run: |
           curl --fail --location --retry 3 https://github.com/ps5-payload-dev/sdk/releases/download/v0.43/ps5-payload-sdk.zip -o "$RUNNER_TEMP/sdk.zip"
@@ -131,6 +143,14 @@ jobs:
           SDK_MAKE=$(find "$RUNNER_TEMP/sdk" -path '*/toolchain/prospero.mk' -print -quit)
           test -n "$SDK_MAKE"
           echo "PS5_PAYLOAD_SDK=${SDK_MAKE%/toolchain/prospero.mk}" >> "$GITHUB_ENV"
+      - name: Build and install pinned upstream SDK runtime (14.23)
+        run: |
+          curl --fail --location --retry 3 "https://codeload.github.com/ps5-payload-dev/sdk/tar.gz/$SDK_RUNTIME_REV" -o "$RUNNER_TEMP/sdk-runtime.tar.gz"
+          echo "$SDK_RUNTIME_SHA256  $RUNNER_TEMP/sdk-runtime.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/sdk-runtime"
+          tar -xzf "$RUNNER_TEMP/sdk-runtime.tar.gz" -C "$RUNNER_TEMP/sdk-runtime" --strip-components=1 "sdk-$SDK_RUNTIME_REV/Makefile.inc" "sdk-$SDK_RUNTIME_REV/crt"
+          make -C "$RUNNER_TEMP/sdk-runtime/crt" LLVM_CONFIG=/usr/bin/llvm-config-18
+          sudo make -C "$RUNNER_TEMP/sdk-runtime/crt" LLVM_CONFIG=/usr/bin/llvm-config-18 DESTDIR="$PS5_PAYLOAD_SDK" install
       - name: Build diagnostic and export ELFs
         run: make -C ps5
       - uses: actions/upload-artifact@v4

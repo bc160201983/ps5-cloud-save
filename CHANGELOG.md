@@ -3,6 +3,19 @@
 Every release, newest first, with what was verified on a console and what was not.
 The current overview is in [README.md](README.md).
 
+## Version 0.34.29 — firmware 14.23 SDK compatibility
+
+- Build the unmodified upstream PS5 SDK runtime from pinned revision
+  `6dfb63e80473652badecb1bbe56897a884fd0733`, which adds firmware 14.23 support.
+  Verify the source archive's SHA-256 before building and install it over the packaged
+  SDK in both payload build jobs, so the dashboard and diagnostic ELFs use it.
+- Keep the packaged SDK, TLS libraries and existing save-operation safeguards unchanged.
+  Firmware 14.23 remains marked untested in the dashboard and uses compact backups.
+- Host regression cases cover 14.23 version reporting, the untested status, enforced
+  compact backups, sharing-package validation and cross-firmware export/check handling.
+- Console startup, backup, sharing and restore on 14.23 have not been verified. The
+  runtime update does not establish that the console's save APIs behave identically.
+
 ## Version 0.34.28 — updates over the internet
 
 - **Cloud settings → Updates.** PSCloud asks GitHub for its newest *published* release. Drafts
